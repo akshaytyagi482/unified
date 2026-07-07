@@ -16,7 +16,7 @@ import http from "http";
 import cors from "cors";
 import { Server } from "socket.io";
 
-const PORT = process.env.SOCKET_PORT || 4000;
+const PORT = process.env.PORT || process.env.SOCKET_PORT || 4000;
 const REDIS_URL = process.env.REDIS_URL;
 
 const app = express();
@@ -133,4 +133,4 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(PORT, () => console.log(`✓ YouToo realtime server on http://localhost:${PORT}`));
+server.listen(PORT, "0.0.0.0", () => console.log(`✓ YouToo realtime server listening on 0.0.0.0:${PORT}`))
