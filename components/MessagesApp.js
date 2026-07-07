@@ -94,14 +94,24 @@ export default function MessagesApp() {
   const mine = (l) => me && l.authorName === me.handle;
 
   async function delLine(l) {
+    const prevLines = thread?.lines || [];
     setThread((t) => (t ? { ...t, lines: t.lines.filter((x) => x.id !== l.id) } : t));
-    await fetch("/api/messages/" + activeId, { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ lineId: l.id }) });
+    const d = await fetch("/api/messages/" + activeId, { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ lineId: l.id }) }).then((r) => r.json()).catch(() => ({}));
+    if (!d.ok) {
+      setThread((t) => (t ? { ...t, lines: prevLines } : t));
+      say(d.error || "Could not delete message.");
+    }
   }
   async function saveEdit(l) {
     const nb = editText.trim(); if (!nb) { setEditingId(null); return; }
+    const prevLines = thread?.lines || [];
     setThread((t) => (t ? { ...t, lines: t.lines.map((x) => (x.id === l.id ? { ...x, body: nb, edited: true } : x)) } : t));
     setEditingId(null);
-    await fetch("/api/messages/" + activeId, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ lineId: l.id, body: nb }) });
+    const d = await fetch("/api/messages/" + activeId, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ lineId: l.id, body: nb }) }).then((r) => r.json()).catch(() => ({}));
+    if (!d.ok) {
+      setThread((t) => (t ? { ...t, lines: prevLines } : t));
+      say(d.error || "Could not edit message.");
+    }
   }
   async function reportLine(l) {
     await fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ targetType: "message", targetId: l.id, context: activeId, reason: "Reported from chat" }) });
@@ -198,7 +208,7 @@ export default function MessagesApp() {
                       )}
                     </div>
                     {editingId !== l.id && (
-                      <div className="flex gap-1 opacity-0 transition group-hover:opacity-100">
+                      <div className="flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                         {mine(l) ? (
                           <>
                             {l.kind === "text" && <IconBtn title="Edit" onClick={() => { setEditingId(l.id); setEditText(l.body); }}>✎</IconBtn>}

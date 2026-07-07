@@ -7,6 +7,15 @@ import { rateLimit } from "@/lib/redis";
 import { runtimeThreads, seedThreadsOnce } from "@/lib/runtimeStore";
 import { parseYouTubeId } from "@/lib/youtube";
 
+function getLineId(line) {
+  if (!line) return "";
+  if (typeof line.get === "function") {
+    const stored = line.get("id", null, { getters: false });
+    if (stored) return String(stored);
+  }
+  return String(line.id || line._id || "");
+}
+
 async function loadThread(id, session) {
   const conn = await connectDB();
   if (conn) {
@@ -28,7 +37,7 @@ export async function GET(_req, { params }) {
   const r = await loadThread(id, session);
   if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
   const t = r.doc;
-  const lines = (t.lines || []).map((l) => ({ id: l.id || String(l._id), authorName: l.authorName, body: l.body, kind: l.kind, videoId: l.videoId, sticker: l.sticker, at: l.at }));
+  const lines = (t.lines || []).map((l) => ({ id: getLineId(l), authorName: l.authorName, body: l.body, kind: l.kind, videoId: l.videoId, sticker: l.sticker, edited: Boolean(l.edited), at: l.at }));
   return Response.json({ ok: true, thread: { id: t.id || String(t._id), kind: t.kind, title: t.title, members: (t.memberHandles || []).length, capacity: t.capacity, lines } });
 }
 
@@ -77,12 +86,12 @@ export async function PATCH(request, { params }) {
   const { id } = await params;
   const session = await getSession();
   if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
-  const { lineId, body } = await request.json().catch(() => ({}));
+  const { lineId: requestedLineId, body } = await request.json().catch(() => ({}));
   const nb = String(body || "").slice(0, 2000).trim();
   if (!nb) return Response.json({ ok: false, error: "empty" }, { status: 400 });
   const r = await loadThread(id, session);
   if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
-  const line = (r.doc.lines || []).find((l) => (l.id || String(l._id)) === String(lineId));
+  const line = (r.doc.lines || []).find((l) => getLineId(l) === String(requestedLineId));
   if (!line) return Response.json({ ok: false, error: "not found" }, { status: 404 });
   if (line.authorName !== session.handle) return Response.json({ ok: false, error: "Not allowed." }, { status: 403 });
   if (line.kind !== "text") return Response.json({ ok: false, error: "Only text messages can be edited." }, { status: 400 });
@@ -101,10 +110,10 @@ export async function DELETE(request, { params }) {
   if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
 
   if (b.lineId) {
-    const line = (r.doc.lines || []).find((l) => (l.id || String(l._id)) === String(b.lineId));
+    const line = (r.doc.lines || []).find((l) => getLineId(l) === String(b.lineId));
     if (!line) return Response.json({ ok: false, error: "not found" }, { status: 404 });
     if (line.authorName !== session.handle) return Response.json({ ok: false, error: "Not allowed." }, { status: 403 });
-    r.doc.lines = (r.doc.lines || []).filter((l) => (l.id || String(l._id)) !== String(b.lineId));
+    r.doc.lines = (r.doc.lines || []).filter((l) => getLineId(l) !== String(b.lineId));
     if (r.conn) { r.doc.markModified("lines"); await r.doc.save(); }
     return Response.json({ ok: true, deleted: b.lineId });
   }

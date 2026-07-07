@@ -33,23 +33,26 @@ function clock(s) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
 }
 
-export default function WatchPlayer({ video }) {
+export default function WatchPlayer({ video, initialParty = "" }) {
   const socket = useSocket();
-  const partyId = video.slug;
+  const sharedParty = String(initialParty || "").trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+  const partyId = sharedParty || video.slug;
   const containerRef = useRef(null);
   const playerRef = useRef(null);
   const applyingRemote = useRef(false);
   const lastAnchor = useRef(0);
   const playingRef = useRef(false);
+  const partyOpenRef = useRef(Boolean(sharedParty));
 
   const [me, setMe] = useState(null);
+  const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty));
   const [ready, setReady] = useState(false);
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(video.durationSeconds || 0);
   const [filter, setFilter] = useState("none");
   const [picker, setPicker] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [members, setMembers] = useState(3);
+  const [members, setMembers] = useState(1);
   const [pins, setPins] = useState(() =>
     (video.timestampReactions || []).map((r, i) => ({ id: r._id || "seed" + i, t: r.t || 0, emoji: r.emoji || "📍", note: r.note || "", who: r.authorName || "friend" }))
   );
@@ -59,6 +62,15 @@ export default function WatchPlayer({ video }) {
   const myName = me?.name || me?.handle || "You";
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
+  useEffect(() => { if (sharedParty) setPartyOpen(true); }, [sharedParty]);
+  useEffect(() => {
+    partyOpenRef.current = partyOpen;
+    if (!partyOpen) {
+      setConnected(false);
+      setMembers(1);
+      setChat([]);
+    }
+  }, [partyOpen]);
 
   /* Create the real YouTube player for this video. */
   useEffect(() => {
@@ -83,7 +95,7 @@ export default function WatchPlayer({ video }) {
         const p = playerRef.current; if (!p || !p.getCurrentTime) return;
         const ct = p.getCurrentTime() || 0; const d = (p.getDuration && p.getDuration()) || 0;
         setT(ct); if (d) setDur(d);
-        if (playingRef.current && socket && !applyingRemote.current && Math.abs(ct - lastAnchor.current) >= 3) {
+        if (partyOpenRef.current && playingRef.current && socket && !applyingRemote.current && Math.abs(ct - lastAnchor.current) >= 3) {
           lastAnchor.current = ct; socket.emit("party:anchor", { partyId, anchor: ct, isPlaying: true });
         }
       }, 350);
@@ -93,14 +105,18 @@ export default function WatchPlayer({ video }) {
   }, [video.youtubeId]);
 
   function emitAnchor(isPlaying) {
-    const p = playerRef.current; if (!p || !socket || applyingRemote.current) return;
+    const p = playerRef.current; if (!partyOpenRef.current || !p || !socket || applyingRemote.current) return;
     const ct = p.getCurrentTime ? p.getCurrentTime() : 0; lastAnchor.current = ct;
     socket.emit("party:anchor", { partyId, anchor: ct, isPlaying });
   }
 
   /* Join the party rooms + wire live sync, members, chat, reactions. */
   useEffect(() => {
-    if (!socket) return;
+    if (!partyOpen) return;
+    if (!socket) {
+      setConnected(false);
+      return;
+    }
     setConnected(true);
     socket.emit("presence:hello", { handle: me?.handle || "you", name: myName });
     socket.emit("presence:watching", partyId);
@@ -118,7 +134,7 @@ export default function WatchPlayer({ video }) {
       } catch {}
       setTimeout(() => { applyingRemote.current = false; }, 600);
     };
-    const onMembers = (n) => setMembers(typeof n === "number" ? n : 3);
+    const onMembers = (n) => setMembers(typeof n === "number" ? n : 1);
     const onChat = (line) => setChat((c) => (line?.id && c.some((x) => x.id === line.id) ? c : [...c, line]));
     const onReaction = ({ videoSlug, reaction }) => {
       if (videoSlug !== partyId) return;
@@ -131,7 +147,7 @@ export default function WatchPlayer({ video }) {
     socket.on("reaction:new", onReaction);
     return () => { socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [socket, partyId, me]);
+  }, [socket, partyId, me, partyOpen]);
 
   const seekTo = (sec) => { const p = playerRef.current; if (p && p.seekTo) { p.seekTo(sec, true); p.playVideo && p.playVideo(); } };
 
@@ -139,12 +155,12 @@ export default function WatchPlayer({ video }) {
     const p = playerRef.current; const at = p && p.getCurrentTime ? p.getCurrentTime() : t;
     setPicker(false);
     setPins((prev) => [...prev, { id: "me" + Date.now(), t: at, emoji, note: "", who: myName }]);
-    if (socket) socket.emit("reaction:add", { videoSlug: partyId, reaction: { t: at, emoji, note: "", authorName: myName } });
+    if (partyOpen && socket) socket.emit("reaction:add", { videoSlug: partyId, reaction: { t: at, emoji, note: "", authorName: myName } });
     try { await fetch("/api/reactions", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ slug: partyId, t: at, emoji }) }); } catch {}
   };
 
   const sendChat = () => {
-    if (!draft.trim()) return;
+    if (!partyOpen || !draft.trim()) return;
     const line = { id: "c" + Date.now() + Math.random(), who: myName, body: draft.trim() };
     setChat((c) => [...c, line]);
     if (socket) socket.emit("chat:message", { room: partyId, line });
@@ -154,7 +170,7 @@ export default function WatchPlayer({ video }) {
   const pct = dur ? Math.min(100, (t / dur) * 100) : 0;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+    <div className={`grid gap-6 ${partyOpen ? "lg:grid-cols-[1fr_320px]" : ""}`}>
       {/* ---- Left: real YouTube player ---- */}
       <div>
         <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>
@@ -201,6 +217,14 @@ export default function WatchPlayer({ video }) {
           <div className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Captions, quality and speed live in the player’s own ⚙ menu — each viewer sets their own, without affecting the party.</div>
         </div>
 
+        {!partyOpen && (
+          <div className="mt-3">
+            <button onClick={() => setPartyOpen(true)} className="btn-brand rounded-xl px-5 py-2.5 text-sm">
+              Start a watch party
+            </button>
+          </div>
+        )}
+
         {/* Meta */}
         <div className="mt-4">
           <h1 className="font-display text-xl font-bold leading-snug">{video.title}</h1>
@@ -214,7 +238,7 @@ export default function WatchPlayer({ video }) {
       </div>
 
       {/* ---- Right: watch party ---- */}
-      <div className="space-y-4">
+      {partyOpen && <div className="space-y-4">
         <div className="card p-4">
           <div className="flex items-center justify-between"><h2 className="font-display text-sm font-bold">Watch Party</h2><span className="font-mono text-[11px]" style={{ color: "var(--brand)" }}>{members}/{cap}</span></div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--panel-3)" }}><div className="h-full rounded-full" style={{ width: `${(members / cap) * 100}%`, background: "var(--brand)" }} /></div>
@@ -235,7 +259,7 @@ export default function WatchPlayer({ video }) {
             <button onClick={sendChat} className="btn-brand rounded-lg px-3 text-sm">Send</button>
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

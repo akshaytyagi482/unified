@@ -31,8 +31,10 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function WatchPage({ params }) {
+export default async function WatchPage({ params, searchParams }) {
   const { id } = await params;
+  const sp = await searchParams;
+  const party = typeof sp?.party === "string" ? sp.party : "";
   const [video, all] = await Promise.all([getVideoBySlug(id), getVideos()]);
   if (!video) notFound();
 
@@ -61,7 +63,7 @@ export default async function WatchPage({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <WatchPlayer video={video} />
+      <WatchPlayer video={video} initialParty={party} />
 
       <section>
         <h2 className="mb-3 font-display text-lg font-bold">Up next</h2>
