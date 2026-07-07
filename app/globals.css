@@ -1,0 +1,151 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   YouToo design tokens.
+   Default = Electric Teal. body[data-theme="gold"] = the VIP
+   Gold flip. Because every brand color is a CSS variable, the
+   whole UI recolors by swapping one attribute (see ThemeProvider).
+   ============================================================ */
+:root {
+  --bg: #071310;
+  --panel: #0c1c19;
+  --panel-2: #102723;
+  --panel-3: #16342d;
+  --line: rgba(6, 231, 196, 0.12);
+  --line-2: rgba(6, 231, 196, 0.2);
+  --brand: #06e7c4;
+  --brand-2: #0fbfae;
+  --brand-ink: #04140f;
+  --coral: #ff5d73;
+  --amber: #ffc94a;
+  --ink: #e9fbf5;
+  --muted: #7f9e97;
+  --muted-2: #516b64;
+  --glow: rgba(6, 231, 196, 0.3);
+}
+
+[data-theme="gold"] {
+  --bg: #120e05;
+  --panel: #1b1608;
+  --panel-2: #241d0b;
+  --panel-3: #332811;
+  --line: rgba(255, 201, 74, 0.14);
+  --line-2: rgba(255, 201, 74, 0.24);
+  --brand: #ffc94a;
+  --brand-2: #e9a93c;
+  --brand-ink: #1a1204;
+  --glow: rgba(255, 201, 74, 0.32);
+  --ink: #fbf6e9;
+  --muted: #b39b6a;
+  --muted-2: #7c6a45;
+}
+
+* {
+  border-color: var(--line);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  /* Soft brand glows anchored to the corners. */
+  background-image:
+    radial-gradient(1100px 620px at 88% -8%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 60%),
+    radial-gradient(900px 520px at -6% 108%, color-mix(in srgb, var(--brand-2) 8%, transparent), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* When the user goes VIP we add .morphing briefly to animate the recolor. */
+.morphing,
+.morphing * {
+  transition: background-color 0.7s ease, border-color 0.7s ease,
+    color 0.7s ease, fill 0.7s ease, box-shadow 0.7s ease !important;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 40%, transparent);
+  color: var(--ink);
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+/* Reusable bits */
+.card {
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.chip {
+  border: 1px solid var(--line-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 13px;
+}
+.chip[data-active="true"] {
+  background: var(--brand);
+  color: var(--brand-ink);
+  border-color: transparent;
+  font-weight: 600;
+}
+.btn-brand {
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-weight: 700;
+  border-radius: 12px;
+}
+.presence-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+}
+.presence-watching { background: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 22%, transparent); }
+.presence-online { background: #58e08a; }
+.presence-idle { background: var(--amber); }
+.presence-offline { background: var(--muted-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Shared form field (used across auth, clubs, messages, profile). */
+.field {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+  border-radius: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.field:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent);
+}
+.field::placeholder { color: var(--muted-2); }
+
+/* Respect iOS safe area for the mobile bottom nav. */
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 0.25rem); }

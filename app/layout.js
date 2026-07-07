@@ -1,0 +1,105 @@
+import "./globals.css";
+import { Bricolage_Grotesque, Inter, Space_Mono } from "next/font/google";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import Nav from "@/components/Nav";
+import Sidebar from "@/components/Sidebar";
+import FriendsRail from "@/components/FriendsRail";
+import MobileNav from "@/components/MobileNav";
+
+// Self-hosted via next/font — no layout shift, no render-blocking CDN request.
+const display = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["500", "700", "800"],
+  variable: "--font-display",
+  display: "swap",
+});
+const ui = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ui",
+  display: "swap",
+});
+const mono = Space_Mono({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
+export const metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "YouToo — watch together",
+    template: "%s · YouToo",
+  },
+  description:
+    "YouToo is a social, friendship-first video platform: real-time presence, watch parties for up to 30, channel clubs, bounty boards and timestamp reactions. Watching, together.",
+  keywords: [
+    "YouToo", "watch party", "social video", "channel clubs",
+    "bounty board", "timestamp reactions", "video streaming",
+  ],
+  applicationName: "YouToo",
+  authors: [{ name: "YouToo" }],
+  openGraph: {
+    type: "website",
+    siteName: "YouToo",
+    title: "YouToo — watch together",
+    description:
+      "A social reimagining of video streaming. Presence, watch parties, clubs, bounties and timestamp reactions.",
+    url: SITE_URL,
+    images: [{ url: "/og.svg", width: 1200, height: 630, alt: "YouToo" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "YouToo — watch together",
+    description:
+      "Presence, watch parties, clubs and bounties. Watching, together.",
+    images: ["/og.svg"],
+  },
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true },
+  manifest: "/manifest.webmanifest",
+};
+
+export const viewport = {
+  themeColor: "#071310",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }) {
+  return (
+    <html
+      lang="en"
+      className={`${display.variable} ${ui.variable} ${mono.variable}`}
+    >
+      <body>
+        <ThemeProvider>
+          <div className="min-h-screen">
+            <Nav />
+            <div className="mx-auto flex max-w-[1600px] gap-0">
+              <Sidebar />
+              <main className="min-w-0 flex-1 px-4 py-6 pb-24 md:px-7 lg:pb-8">
+                {children}
+                <footer className="mt-12 border-t pt-5 text-[11px]" style={{ borderColor: "var(--line)", color: "var(--muted)" }}>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span>© {new Date().getFullYear()} YouToo</span>
+                    <a href="/terms" style={{ color: "var(--muted)" }}>Terms</a>
+                    <a href="/privacy" style={{ color: "var(--muted)" }}>Privacy</a>
+                    <a href="/feedback" style={{ color: "var(--muted)" }}>Feedback</a>
+                    <span className="opacity-70">Videos are embedded from their original platforms.</span>
+                  </div>
+                </footer>
+              </main>
+              <FriendsRail />
+            </div>
+            <MobileNav />
+          </div>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

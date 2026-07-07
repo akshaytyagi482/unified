@@ -1,0 +1,52 @@
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+import crypto from "crypto";
+import { setSession } from "@/lib/auth";
+import { connectDB } from "@/lib/mongodb";
+import { rateLimit } from "@/lib/redis";
+import { hashPassword } from "@/lib/password";
+import { sendMail } from "@/lib/mail";
+import { logger } from "@/lib/logger";
+
+const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
+export async function POST(req) {
+  const b = await req.json().catch(() => ({}));
+  const handle = String(b.handle || "").toLowerCase().trim();
+  const name = String(b.name || "").slice(0, 60).trim() || handle;
+  const password = String(b.password || "");
+  const email = String(b.email || "").toLowerCase().trim();
+
+  const rl = await rateLimit(`register:${handle || "anon"}`, 5, 600);
+  if (!rl.allowed) return Response.json({ ok: false, error: "Too many sign-up attempts. Try later." }, { status: 429 });
+  if (!HANDLE_RE.test(handle)) return Response.json({ ok: false, error: "Handle must be 3–20 chars: a–z, 0–9, underscore." }, { status: 400 });
+  if (password.length < 8) return Response.json({ ok: false, error: "Use a password of at least 8 characters." }, { status: 400 });
+  if (email && !EMAIL_RE.test(email)) return Response.json({ ok: false, error: "That email doesn't look right." }, { status: 400 });
+
+  const conn = await connectDB();
+  if (!conn) {
+    if (process.env.NODE_ENV === "production") return Response.json({ ok: false, error: "Sign-up unavailable (no database configured)." }, { status: 503 });
+    await setSession({ handle, name });
+    return Response.json({ ok: true, user: { handle, name }, dev: true });
+  }
+
+  const User = (await import("@/models/User")).default;
+  const exists = await User.findOne({ handle }).select("_id").lean();
+  if (exists) return Response.json({ ok: false, error: "That handle is taken." }, { status: 409 });
+  if (email) { const taken = await User.findOne({ email }).select("_id").lean(); if (taken) return Response.json({ ok: false, error: "That email is already in use." }, { status: 409 }); }
+
+  const doc = { handle, name, passwordHash: hashPassword(password) };
+  if (email) { doc.email = email; doc.emailVerified = false; doc.verifyToken = crypto.randomBytes(24).toString("hex"); doc.verifyTokenExp = new Date(Date.now() + 24 * 3600 * 1000); }
+  try { await User.create(doc); }
+  catch (e) { logger.error("register create failed", { msg: e?.message }); return Response.json({ ok: false, error: "Could not create the account." }, { status: 500 }); }
+
+  if (email) {
+    try { await sendMail({ to: email, subject: "Verify your YouToo email", text: `Welcome to YouToo, @${handle}!\n\nConfirm your email:\n${SITE}/verify?token=${doc.verifyToken}\n\nThis link expires in 24 hours.` }); }
+    catch (e) { logger.error("verify email send failed", { msg: e?.message }); }
+  }
+  await setSession({ handle, name });
+  return Response.json({ ok: true, user: { handle, name }, emailPending: !!email });
+}

@@ -1,0 +1,121 @@
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+import { getSession } from "@/lib/auth";
+import { connectDB } from "@/lib/mongodb";
+import { rateLimit } from "@/lib/redis";
+import { runtimeThreads, seedThreadsOnce } from "@/lib/runtimeStore";
+import { parseYouTubeId } from "@/lib/youtube";
+
+async function loadThread(id, session) {
+  const conn = await connectDB();
+  if (conn) {
+    const T = (await import("@/models/Message")).default;
+    const t = await T.findById(id).catch(() => null);
+    if (!t || !(t.memberHandles || []).includes(session.handle)) return { err: 404 };
+    return { conn: true, T, doc: t };
+  }
+  seedThreadsOnce(session.handle);
+  const t = runtimeThreads.find((x) => x.id === id);
+  if (!t) return { err: 404 };
+  return { conn: false, doc: t };
+}
+
+export async function GET(_req, { params }) {
+  const { id } = await params;
+  const session = await getSession();
+  if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
+  const r = await loadThread(id, session);
+  if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
+  const t = r.doc;
+  const lines = (t.lines || []).map((l) => ({ id: l.id || String(l._id), authorName: l.authorName, body: l.body, kind: l.kind, videoId: l.videoId, sticker: l.sticker, at: l.at }));
+  return Response.json({ ok: true, thread: { id: t.id || String(t._id), kind: t.kind, title: t.title, members: (t.memberHandles || []).length, capacity: t.capacity, lines } });
+}
+
+export async function POST(request, { params }) {
+  const { id } = await params;
+  const session = await getSession();
+  if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
+  const rl = await rateLimit(`msg:${session.handle}`, 60, 60);
+  if (!rl.allowed) return Response.json({ ok: false, error: "Slow down a moment." }, { status: 429 });
+  const b = await request.json().catch(() => ({}));
+
+  // Invite a member to a group (must already be a member; respects capacity).
+  if (b.action === "invite") {
+    const target = String(b.handle || "").toLowerCase().replace(/^@/, "").trim();
+    if (!target) return Response.json({ ok: false, error: "Enter a handle." }, { status: 400 });
+    const ri = await loadThread(id, session);
+    if (ri.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
+    const cap = ri.doc.capacity || 30;
+    if ((ri.doc.memberHandles || []).includes(target)) return Response.json({ ok: false, error: "Already a member." }, { status: 400 });
+    if ((ri.doc.memberHandles || []).length >= cap) return Response.json({ ok: false, error: `This group is full (${cap}).` }, { status: 400 });
+    ri.doc.memberHandles = [...(ri.doc.memberHandles || []), target];
+    if (ri.conn) await ri.doc.save();
+    return Response.json({ ok: true, members: ri.doc.memberHandles.length });
+  }
+
+  const lineId = "l_" + Math.random().toString(36).slice(2, 10);
+  let line;
+  if (b.sticker) {
+    line = { id: lineId, authorName: session.handle, kind: "sticker", sticker: String(b.sticker).slice(0, 8), body: "", at: Date.now() };
+  } else {
+    const body = String(b.body || "").slice(0, 2000).trim();
+    if (!body) return Response.json({ ok: false, error: "empty" }, { status: 400 });
+    let videoId = null;
+    for (const tok of body.split(/\s+/)) { const v = parseYouTubeId(tok); if (v) { videoId = v; break; } }
+    line = videoId ? { id: lineId, authorName: session.handle, kind: "video", videoId, body, at: Date.now() } : { id: lineId, authorName: session.handle, kind: "text", body, at: Date.now() };
+  }
+  const r = await loadThread(id, session);
+  if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
+  if (r.conn) { r.doc.lines.push({ id: lineId, authorName: line.authorName, body: line.body, kind: line.kind, videoId: line.videoId, sticker: line.sticker, at: new Date() }); await r.doc.save(); }
+  else r.doc.lines.push(line);
+  return Response.json({ ok: true, line });
+}
+
+// PATCH { lineId, body } — edit your own text message.
+export async function PATCH(request, { params }) {
+  const { id } = await params;
+  const session = await getSession();
+  if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
+  const { lineId, body } = await request.json().catch(() => ({}));
+  const nb = String(body || "").slice(0, 2000).trim();
+  if (!nb) return Response.json({ ok: false, error: "empty" }, { status: 400 });
+  const r = await loadThread(id, session);
+  if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
+  const line = (r.doc.lines || []).find((l) => (l.id || String(l._id)) === String(lineId));
+  if (!line) return Response.json({ ok: false, error: "not found" }, { status: 404 });
+  if (line.authorName !== session.handle) return Response.json({ ok: false, error: "Not allowed." }, { status: 403 });
+  if (line.kind !== "text") return Response.json({ ok: false, error: "Only text messages can be edited." }, { status: 400 });
+  line.body = nb; line.edited = true;
+  if (r.conn) { r.doc.markModified("lines"); await r.doc.save(); }
+  return Response.json({ ok: true });
+}
+
+// DELETE { lineId } deletes a message; no lineId leaves the conversation.
+export async function DELETE(request, { params }) {
+  const { id } = await params;
+  const session = await getSession();
+  if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
+  const b = await request.json().catch(() => ({}));
+  const r = await loadThread(id, session);
+  if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
+
+  if (b.lineId) {
+    const line = (r.doc.lines || []).find((l) => (l.id || String(l._id)) === String(b.lineId));
+    if (!line) return Response.json({ ok: false, error: "not found" }, { status: 404 });
+    if (line.authorName !== session.handle) return Response.json({ ok: false, error: "Not allowed." }, { status: 403 });
+    r.doc.lines = (r.doc.lines || []).filter((l) => (l.id || String(l._id)) !== String(b.lineId));
+    if (r.conn) { r.doc.markModified("lines"); await r.doc.save(); }
+    return Response.json({ ok: true, deleted: b.lineId });
+  }
+
+  // leave conversation
+  r.doc.memberHandles = (r.doc.memberHandles || []).filter((h) => h !== session.handle);
+  if (r.conn) {
+    if (r.doc.memberHandles.length === 0) await r.T.deleteOne({ _id: r.doc._id });
+    else await r.doc.save();
+  } else {
+    if (r.doc.memberHandles.length === 0) { const i = runtimeThreads.findIndex((x) => x.id === id); if (i >= 0) runtimeThreads.splice(i, 1); }
+  }
+  return Response.json({ ok: true, left: true });
+}

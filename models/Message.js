@@ -1,0 +1,35 @@
+import mongoose from "mongoose";
+
+/**
+ * Direct messages and group chats (up to 30 members; 60 for VIP).
+ * `kind` distinguishes a 1:1 DM from a named group thread.
+ */
+const LineSchema = new mongoose.Schema(
+  {
+    id: { type: String, index: true }, // stable client-facing id (same in dev + DB)
+    author: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    authorName: String,
+    body: String,
+    kind: { type: String, enum: ["text", "video", "sticker"], default: "text" },
+    videoId: String, // YouTube id when kind === "video"
+    sticker: String, // sticker key/emoji when kind === "sticker"
+    edited: { type: Boolean, default: false },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: true }
+);
+
+const MessageThreadSchema = new mongoose.Schema(
+  {
+    kind: { type: String, enum: ["dm", "group"], default: "dm" },
+    title: String, // group name (unused for DMs)
+    members: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    memberHandles: [String], // handle-based membership (no user lookup needed)
+    capacity: { type: Number, default: 30 },
+    lines: [LineSchema],
+  },
+  { timestamps: true }
+);
+
+export default mongoose.models.MessageThread ||
+  mongoose.model("MessageThread", MessageThreadSchema);

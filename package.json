@@ -1,0 +1,41 @@
+{
+  "name": "youtoo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "YouToo — watch together. A social, friendship-first reimagining of video (MERN + Next.js). MVP: YouTube embeds, secure auth, feedback-by-email.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "seed": "node scripts/seed.mjs",
+    "socket": "node server/socket.mjs"
+  },
+  "dependencies": {
+    "@sentry/nextjs": "^10.64.0",
+    "hls.js": "^1.6.16",
+    "ioredis": "^5.11.1",
+    "jose": "^5.10.0",
+    "mongoose": "^8.7.0",
+    "next": "^15.5.20",
+    "nodemailer": "^9.0.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "socket.io-client": "^4.8.1"
+  },
+  "optionalDependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.20",
+    "dotenv": "^16.4.5",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  }
+}

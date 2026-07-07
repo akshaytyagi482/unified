@@ -1,0 +1,12 @@
+{
+  "name": "YouToo — watch together",
+  "short_name": "YouToo",
+  "description": "A social, friendship-first video platform.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071310",
+  "theme_color": "#071310",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

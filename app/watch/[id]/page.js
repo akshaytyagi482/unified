@@ -1,0 +1,76 @@
+import { notFound } from "next/navigation";
+import WatchPlayer from "@/components/WatchPlayer";
+import VideoCard from "@/components/VideoCard";
+import { getVideoBySlug, getVideos } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
+// Per-video SEO. Title/description/OG image all derive from the record.
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const video = await getVideoBySlug(id);
+  if (!video) return { title: "Video not found" };
+  return {
+    title: video.title,
+    description: video.description || `Watch ${video.title} on YouToo.`,
+    alternates: { canonical: `/watch/${video.slug}` },
+    openGraph: {
+      type: "video.other",
+      title: video.title,
+      description: video.description,
+      url: `${SITE_URL}/watch/${video.slug}`,
+      images: [{ url: video.thumbnail, width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: video.title,
+      images: [video.thumbnail],
+    },
+  };
+}
+
+export default async function WatchPage({ params }) {
+  const { id } = await params;
+  const [video, all] = await Promise.all([getVideoBySlug(id), getVideos()]);
+  if (!video) notFound();
+
+  const upNext = all.filter((v) => v.slug !== video.slug).slice(0, 4);
+
+  // Schema.org VideoObject — rich results eligibility for search engines.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: video.title,
+    description: video.description || video.title,
+    thumbnailUrl: [video.thumbnail],
+    uploadDate: video.publishedAt || new Date().toISOString(),
+    duration: `PT${Math.floor((video.durationSeconds || 0) / 60)}M${(video.durationSeconds || 0) % 60}S`,
+    contentUrl: `${SITE_URL}/watch/${video.slug}`,
+    interactionStatistic: {
+      "@type": "InteractionCounter",
+      interactionType: { "@type": "WatchAction" },
+      userInteractionCount: video.views || 0,
+    },
+  };
+
+  return (
+    <div className="space-y-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <WatchPlayer video={video} />
+
+      <section>
+        <h2 className="mb-3 font-display text-lg font-bold">Up next</h2>
+        <div className="grid grid-cols-1 gap-x-4 gap-y-7 sm:grid-cols-2 xl:grid-cols-4">
+          {upNext.map((v) => (
+            <VideoCard key={v.slug} video={v} />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
