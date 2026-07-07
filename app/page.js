@@ -34,7 +34,7 @@ export default async function HomePage() {
           a friendship-first layer over the whole library.
         </p>
         <div className="mt-5 flex flex-wrap gap-2.5">
-          <Link href="/watch/aurora-from-orbit" className="btn-brand rounded-xl px-5 py-2.5 text-sm">
+          <Link href={videos[0] ? `/watch/${videos[0].slug}` : "/search"} className="btn-brand rounded-xl px-5 py-2.5 text-sm">
             Start watching
           </Link>
           <Link href="/clubs" className="rounded-xl px-5 py-2.5 text-sm font-semibold"
@@ -50,7 +50,7 @@ export default async function HomePage() {
           <span className="presence-dot presence-watching" />
           <h2 className="font-display text-lg font-bold">Watching now with friends</h2>
         </div>
-        <VideoGrid videos={watchingNow} />
+        {watchingNow.length ? <VideoGrid videos={watchingNow} /> : <EmptyVideos />}
       </section>
 
       {/* Category chips */}
@@ -65,8 +65,16 @@ export default async function HomePage() {
       {/* Main feed */}
       <section>
         <h2 className="mb-3 font-display text-lg font-bold">Recommended</h2>
-        <VideoGrid videos={videos} />
+        {videos.length ? <VideoGrid videos={videos} /> : <EmptyVideos />}
       </section>
+    </div>
+  );
+}
+
+function EmptyVideos() {
+  return (
+    <div className="rounded-xl px-4 py-6 text-sm" style={{ border: "1px solid var(--line)", color: "var(--muted)" }}>
+      No videos yet. Add `YOUTUBE_API_KEY` to load live YouTube videos.
     </div>
   );
 }

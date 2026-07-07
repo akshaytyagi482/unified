@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
-import { runtimeThreads, seedThreadsOnce } from "@/lib/runtimeStore";
+import { runtimeThreads } from "@/lib/runtimeStore";
 
 const preview = (t) => {
   const last = t.lines?.[t.lines.length - 1];
@@ -20,7 +20,6 @@ export async function GET() {
     const rows = await T.find({ memberHandles: session.handle }).sort({ updatedAt: -1 }).lean();
     return Response.json({ ok: true, conversations: rows.map(preview) });
   }
-  seedThreadsOnce(session.handle);
   const mine = runtimeThreads.filter((t) => (t.memberHandles || []).includes(session.handle));
   return Response.json({ ok: true, conversations: mine.map(preview) });
 }
@@ -40,7 +39,6 @@ export async function POST(req) {
     const doc = await T.create({ kind, title, memberHandles: members, capacity: 30, lines: [] });
     return Response.json({ ok: true, id: String(doc._id) });
   }
-  seedThreadsOnce(session.handle);
   const id = "t_" + Math.random().toString(36).slice(2, 8);
   runtimeThreads.unshift({ id, kind, title, memberHandles: members, capacity: 30, lines: [] });
   return Response.json({ ok: true, id });

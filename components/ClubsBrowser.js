@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import VoiceChannel from "@/components/VoiceChannel";
 
 const im = (id, w = 640) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
@@ -146,7 +147,7 @@ export default function ClubsBrowser({ clubs: initial }) {
                   return (
                     <div key={th._id} className="card p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="text-sm font-semibold">{th.author}</div>
+                        <Link href={`/u/${th.authorHandle}`} className="text-sm font-semibold">{th.author}</Link>
                         <div className="flex gap-3 text-[11px]">
                           {canManage && editingThread !== th._id && <button onClick={() => { setEditingThread(th._id); setEditThreadText(th.body); }} style={{ color: "var(--muted)" }}>Edit</button>}
                           {canManage && <button onClick={() => delThread(th)} style={{ color: "var(--coral)" }}>Delete</button>}
@@ -164,7 +165,7 @@ export default function ClubsBrowser({ clubs: initial }) {
                       </div>
                       {(th.replies || []).length > 0 && (
                         <div className="mt-2 space-y-1.5 border-l pl-3" style={{ borderColor: "var(--line)" }}>
-                          {(th.replies || []).map((r) => (<div key={r._id} className="text-xs"><span className="font-semibold">{r.author}</span> <span style={{ color: "var(--muted)" }}>{r.body}</span></div>))}
+                          {(th.replies || []).map((r) => (<div key={r._id} className="text-xs"><Link href={`/u/${r.authorHandle}`} className="font-semibold">{r.author}</Link> <span style={{ color: "var(--muted)" }}>{r.body}</span></div>))}
                         </div>
                       )}
                       {replyOpen === th._id && (
@@ -197,7 +198,7 @@ export default function ClubsBrowser({ clubs: initial }) {
                         <div className="p-2.5">
                           <div className="text-xs font-semibold">{a.caption}</div>
                           <div className="mt-0.5 flex items-center justify-between">
-                            <div className="font-mono text-[10px]" style={{ color: "var(--muted)" }}>by {a.author}</div>
+                            <Link href={`/u/${a.authorHandle}`} className="font-mono text-[10px]" style={{ color: "var(--muted)" }}>by {a.author}</Link>
                             <div className="flex gap-3 text-[11px]">
                               <button onClick={() => likeArt(a)} style={{ color: liked ? "var(--brand)" : "var(--muted-2)" }}>♥ {a.likes || 0}</button>
                               {canManage ? <button onClick={() => delArt(a)} style={{ color: "var(--coral)" }}>Delete</button> : (me && <button onClick={() => report("fanart", a._id)} style={{ color: "var(--muted)" }}>Report</button>)}

@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
-import { runtimeThreads, seedThreadsOnce } from "@/lib/runtimeStore";
+import { runtimeThreads } from "@/lib/runtimeStore";
 import { parseYouTubeId } from "@/lib/youtube";
 
 function getLineId(line) {
@@ -24,7 +24,6 @@ async function loadThread(id, session) {
     if (!t || !(t.memberHandles || []).includes(session.handle)) return { err: 404 };
     return { conn: true, T, doc: t };
   }
-  seedThreadsOnce(session.handle);
   const t = runtimeThreads.find((x) => x.id === id);
   if (!t) return { err: 404 };
   return { conn: false, doc: t };

@@ -4,14 +4,22 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 
+function fmt(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(n || 0);
+}
+
 function Results() {
   const params = useSearchParams();
   const router = useRouter();
   const q = params.get("q") || "";
   const [term, setTerm] = useState(q);
   const [debouncedTerm, setDebouncedTerm] = useState(q);
-  const [data, setData] = useState(null);
+  const [tab, setTab] = useState("video");
+  const [data, setData] = useState({ videos: [], channels: [], clubs: [], users: [], nextVideo: null, nextChannel: null });
   const [loading, setLoading] = useState(false);
+  const [moreLoading, setMoreLoading] = useState(false);
 
   useEffect(() => { setTerm(q); }, [q]);
   useEffect(() => {
@@ -21,20 +29,27 @@ function Results() {
 
   useEffect(() => {
     const query = debouncedTerm;
-    if (!query) { setData(null); setLoading(false); return; }
+    if (!query) {
+      setData({ videos: [], channels: [], clubs: [], users: [], nextVideo: null, nextChannel: null });
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     Promise.all([
-      fetch("/api/youtube?q=" + encodeURIComponent(query), { credentials: "same-origin" }).then((r) => r.json()),
+      fetch("/api/youtube?type=video&q=" + encodeURIComponent(query), { credentials: "same-origin" }).then((r) => r.json()),
+      fetch("/api/youtube?type=channel&q=" + encodeURIComponent(query), { credentials: "same-origin" }).then((r) => r.json()),
       fetch("/api/search?local=1&q=" + encodeURIComponent(query), { credentials: "same-origin" }).then((r) => r.json()),
     ])
-      .then(([yt, local]) => {
+      .then(([videos, channels, local]) => {
         setData({
-          ok: yt.ok || local.ok,
-          q: query,
-          videos: yt.videos || [],
+          videos: videos.videos || [],
+          channels: channels.channels || [],
           clubs: local.clubs || [],
           users: local.users || [],
-          videoError: yt.ok ? null : yt.error,
+          nextVideo: videos.nextPageToken || null,
+          nextChannel: channels.nextPageToken || null,
+          videoError: videos.ok ? null : videos.error,
+          channelError: channels.ok ? null : channels.error,
         });
         setLoading(false);
       })
@@ -46,18 +61,31 @@ function Results() {
     setDebouncedTerm(t);
     router.push("/search" + (t ? "?q=" + encodeURIComponent(t) : ""));
   };
-  const empty = data && !data.videos?.length && !data.clubs?.length && !data.users?.length;
+
+  async function showMore() {
+    const token = tab === "video" ? data.nextVideo : data.nextChannel;
+    if (!token || !debouncedTerm) return;
+    setMoreLoading(true);
+    const d = await fetch(`/api/youtube?type=${tab}&q=${encodeURIComponent(debouncedTerm)}&pageToken=${encodeURIComponent(token)}`, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
+    setData((cur) => tab === "video"
+      ? { ...cur, videos: [...cur.videos, ...(d.videos || [])], nextVideo: d.nextPageToken || null }
+      : { ...cur, channels: [...cur.channels, ...(d.channels || [])], nextChannel: d.nextPageToken || null });
+    setMoreLoading(false);
+  }
+
+  const empty = data && !data.videos?.length && !data.channels?.length && !data.clubs?.length && !data.users?.length;
+  const nextToken = tab === "video" ? data.nextVideo : data.nextChannel;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2 rounded-full px-4 py-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)", maxWidth: 520 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-        <input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} autoFocus placeholder="Search videos, clubs, people..." className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} />
+        <input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} autoFocus placeholder="Search videos, channels, clubs, people..." className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} />
         <button onClick={go} className="btn-brand rounded-full px-3 py-1 text-xs">Search</button>
       </div>
 
       {!debouncedTerm ? (
-        <p className="text-sm" style={{ color: "var(--muted)" }}>Search for videos, clubs and people.</p>
+        <p className="text-sm" style={{ color: "var(--muted)" }}>Search for videos, channels, clubs and people.</p>
       ) : loading ? (
         <p className="text-sm" style={{ color: "var(--muted)" }}>Searching "{debouncedTerm}"...</p>
       ) : (
@@ -65,65 +93,99 @@ function Results() {
           {empty && <p className="text-sm" style={{ color: "var(--muted)" }}>Nothing matched "{debouncedTerm}". Try different words.</p>}
 
           <section>
-            <h2 className="mb-3 font-display text-lg font-bold">Videos</h2>
-            {data?.videoError && <p className="mb-3 text-xs" style={{ color: "var(--muted)" }}>Video search is using local fallback right now.</p>}
-            {data?.videos?.length > 0 ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {data.videos.map((v) => (
-                  <Link key={v.slug} href={"/watch/" + v.slug} className="group">
-                    <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
-                      <img src={v.thumbnail} alt="" loading="lazy" className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                      <div className="p-3">
-                        <div className="line-clamp-2 text-sm font-semibold">{v.title}</div>
-                        <div className="mt-1 font-mono text-[11px]" style={{ color: "var(--muted)" }}>{v.channelName}</div>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              !empty && <p className="text-sm" style={{ color: "var(--muted)" }}>No videos matched.</p>
+            <div className="mb-3 flex gap-2">
+              <button onClick={() => setTab("video")} className="chip" data-active={tab === "video" ? "true" : "false"}>Videos</button>
+              <button onClick={() => setTab("channel")} className="chip" data-active={tab === "channel" ? "true" : "false"}>Channels</button>
+            </div>
+            {tab === "video" ? <VideoResults videos={data.videos} error={data.videoError} /> : <ChannelResults channels={data.channels} error={data.channelError} />}
+            {nextToken && (
+              <button onClick={showMore} disabled={moreLoading} className="mt-4 rounded-xl px-4 py-2 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>
+                {moreLoading ? "Loading..." : "Show more"}
+              </button>
             )}
           </section>
 
-          {data?.clubs?.length > 0 && (
-            <section>
-              <h2 className="mb-3 font-display text-lg font-bold">Clubs</h2>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {data.clubs.map((c) => (
-                  <Link key={c.slug} href="/clubs" className="group">
-                    <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
-                      <img src={c.banner} alt="" loading="lazy" className="h-24 w-full object-cover" />
-                      <div className="p-3">
-                        <div className="text-sm font-semibold">{c.name}</div>
-                        <div className="mt-1 line-clamp-2 text-[11px]" style={{ color: "var(--muted)" }}>{c.description}</div>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {data?.users?.length > 0 && (
-            <section>
-              <h2 className="mb-3 font-display text-lg font-bold">People</h2>
-              <div className="flex flex-wrap gap-3">
-                {data.users.map((u) => (
-                  <Link key={u.handle} href={"/u/" + u.handle} className="card flex items-center gap-3 p-3" style={{ minWidth: 200 }}>
-                    {u.avatar ? <img src={u.avatar} alt="" loading="lazy" className="h-10 w-10 rounded-full object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(u.name || u.handle).charAt(0).toUpperCase()}</span>}
-                    <div>
-                      <div className="text-sm font-semibold">{u.name}</div>
-                      <div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>@{u.handle}</div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
+          {data?.clubs?.length > 0 && <Clubs clubs={data.clubs} />}
+          {data?.users?.length > 0 && <People users={data.users} />}
         </div>
       )}
     </div>
+  );
+}
+
+function VideoResults({ videos, error }) {
+  if (error) return <p className="text-sm" style={{ color: "var(--muted)" }}>Video search is unavailable right now.</p>;
+  if (!videos?.length) return <p className="text-sm" style={{ color: "var(--muted)" }}>No videos matched.</p>;
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {videos.map((v) => (
+        <Link key={v.slug} href={"/watch/" + v.slug} className="group">
+          <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
+            <img src={v.thumbnail} alt="" loading="lazy" className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <div className="flex gap-3 p-3">
+              {v.channelAvatar ? <img src={v.channelAvatar} alt="" className="h-9 w-9 rounded-full object-cover" /> : <span className="grid h-9 w-9 place-items-center rounded-full text-xs font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(v.channelName || "?").charAt(0).toUpperCase()}</span>}
+              <div className="min-w-0">
+                <div className="line-clamp-2 text-sm font-semibold">{v.title}</div>
+                <div className="mt-1 truncate font-mono text-[11px]" style={{ color: "var(--muted)" }}>{v.channelName}</div>
+              </div>
+            </div>
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function ChannelResults({ channels, error }) {
+  if (error) return <p className="text-sm" style={{ color: "var(--muted)" }}>Channel search is unavailable right now.</p>;
+  if (!channels?.length) return <p className="text-sm" style={{ color: "var(--muted)" }}>No channels matched.</p>;
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {channels.map((c) => (
+        <Link key={c.channelId} href={"/channel/" + c.channelId} className="card flex items-center gap-3 p-4">
+          {c.channelAvatar ? <img src={c.channelAvatar} alt="" loading="lazy" className="h-14 w-14 rounded-full object-cover" /> : <span className="grid h-14 w-14 place-items-center rounded-full text-lg font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{c.title.charAt(0).toUpperCase()}</span>}
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold">{c.title}</div>
+            <div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{fmt(c.subscriberCount)} subscribers</div>
+            {c.description && <div className="mt-1 line-clamp-2 text-xs" style={{ color: "var(--muted)" }}>{c.description}</div>}
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function Clubs({ clubs }) {
+  return (
+    <section>
+      <h2 className="mb-3 font-display text-lg font-bold">Clubs</h2>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {clubs.map((c) => (
+          <Link key={c.slug} href="/clubs" className="group">
+            <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
+              <img src={c.banner} alt="" loading="lazy" className="h-24 w-full object-cover" />
+              <div className="p-3"><div className="text-sm font-semibold">{c.name}</div><div className="mt-1 line-clamp-2 text-[11px]" style={{ color: "var(--muted)" }}>{c.description}</div></div>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function People({ users }) {
+  return (
+    <section>
+      <h2 className="mb-3 font-display text-lg font-bold">People</h2>
+      <div className="flex flex-wrap gap-3">
+        {users.map((u) => (
+          <Link key={u.handle} href={"/u/" + u.handle} className="card flex items-center gap-3 p-3" style={{ minWidth: 200 }}>
+            {u.avatar ? <img src={u.avatar} alt="" loading="lazy" className="h-10 w-10 rounded-full object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(u.name || u.handle).charAt(0).toUpperCase()}</span>}
+            <div><div className="text-sm font-semibold">{u.name}</div><div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>@{u.handle}</div></div>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 

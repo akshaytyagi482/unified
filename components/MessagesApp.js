@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import Link from "next/link";
 import { useSocket } from "@/lib/useSocket";
 
 const EMOJIS = ["😀","😂","😍","🔥","👏","🎬","😭","💯","👀","🙌","🥹","✨"];
@@ -199,10 +200,10 @@ export default function MessagesApp() {
                       ) : l.kind === "sticker" ? (
                         <div className="text-4xl">{l.sticker}</div>
                       ) : l.kind === "video" ? (
-                        <div>{thread.kind === "group" && !mine(l) && <div className="mb-0.5 text-[10px] font-bold" style={{ color: "var(--muted)" }}>{l.authorName}</div>}<VideoBubble id={l.videoId} note={l.body} /></div>
+                        <div>{thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="mb-0.5 block text-[10px] font-bold" style={{ color: "var(--muted)" }}>{l.authorName}</Link>}<VideoBubble id={l.videoId} note={l.body} /></div>
                       ) : (
                         <div className="rounded-2xl px-3.5 py-2 text-sm" style={{ background: mine(l) ? "var(--brand)" : "var(--panel-3)", color: mine(l) ? "var(--brand-ink)" : "var(--ink)" }}>
-                          {thread.kind === "group" && !mine(l) && <div className="text-[10px] font-bold opacity-70">{l.authorName}</div>}
+                          {thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="block text-[10px] font-bold opacity-70">{l.authorName}</Link>}
                           {l.body}{l.edited && <span className="ml-1 text-[10px] opacity-60">· edited</span>}
                         </div>
                       )}

@@ -4,46 +4,132 @@ export const dynamic = "force-dynamic";
 import { connectDB } from "@/lib/mongodb";
 import { getSession } from "@/lib/auth";
 import { listPresence } from "@/lib/redis";
-import * as seed from "@/lib/seedData";
 import { createNotification } from "@/lib/notify";
+import { runtimeFriendships, runtimeUsers } from "@/lib/runtimeStore";
 
-/** Friends list with live presence (online + what they're watching) merged in. */
-export async function GET() {
-  let friends = seed.users.slice(0, 8).map((u) => ({ handle: u.handle, name: u.name, avatar: u.avatar }));
-  const presence = await listPresence(friends.map((f) => f.handle));
-  friends = friends.map((f) => ({ ...f, presence: presence[f.handle] || null }));
-  return Response.json({ ok: true, friends });
+const clean = (h) => String(h || "").toLowerCase().replace(/^@/, "").trim();
+const publicUser = (u) => ({ handle: u.handle, name: u.name, avatar: u.avatar || "" });
+
+async function dbContext() {
+  const conn = await connectDB();
+  if (!conn) return null;
+  const User = (await import("@/models/User")).default;
+  const Friendship = (await import("@/models/Friendship")).default;
+  return { User, Friendship };
 }
 
-/** Add / accept a friend (request -> pending -> accepted). */
+async function usersByIds(User, ids) {
+  const rows = await User.find({ _id: { $in: ids } }).select("handle name avatar").lean();
+  return new Map(rows.map((u) => [String(u._id), publicUser(u)]));
+}
+
+async function listDb(session, ctx) {
+  const me = await ctx.User.findOne({ handle: session.handle }).select("_id handle").lean();
+  if (!me) return { friends: [], incoming: [], sent: [] };
+  const rows = await ctx.Friendship.find({ $or: [{ requester: me._id }, { addressee: me._id }] }).lean();
+  const ids = rows.flatMap((r) => [r.requester, r.addressee]).map(String).filter((id) => id !== String(me._id));
+  const users = await usersByIds(ctx.User, ids);
+  const friends = [];
+  const incoming = [];
+  const sent = [];
+  for (const r of rows) {
+    const mine = String(r.requester) === String(me._id);
+    const other = users.get(String(mine ? r.addressee : r.requester));
+    if (!other) continue;
+    if (r.status === "accepted") friends.push(other);
+    else if (r.status === "pending" && mine) sent.push(other);
+    else if (r.status === "pending") incoming.push(other);
+  }
+  const presence = await listPresence(friends.map((f) => f.handle));
+  return { friends: friends.map((f) => ({ ...f, presence: presence[f.handle]?.presence || "offline" })), incoming, sent };
+}
+
+function listRuntime(session) {
+  const rows = runtimeFriendships.filter((r) => r.requester === session.handle || r.recipient === session.handle);
+  const friends = rows.filter((r) => r.status === "accepted").map((r) => {
+    const h = r.requester === session.handle ? r.recipient : r.requester;
+    return { handle: h, name: h, avatar: "", presence: "offline" };
+  });
+  const incoming = rows.filter((r) => r.status === "pending" && r.recipient === session.handle).map((r) => ({ handle: r.requester, name: r.requester, avatar: "" }));
+  const sent = rows.filter((r) => r.status === "pending" && r.requester === session.handle).map((r) => ({ handle: r.recipient, name: r.recipient, avatar: "" }));
+  return { friends, incoming, sent };
+}
+
+export async function GET(req) {
+  const session = await getSession();
+  if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
+  const url = new URL(req.url);
+  const action = url.searchParams.get("action");
+  const q = clean(url.searchParams.get("q"));
+  const ctx = await dbContext();
+
+  if (action === "search") {
+    if (!q) return Response.json({ ok: true, users: [] });
+    if (!ctx) {
+      const users = runtimeUsers
+        .filter((u) => u.handle !== session.handle && (u.handle.includes(q) || (u.name || "").toLowerCase().includes(q)))
+        .slice(0, 10)
+        .map(publicUser);
+      return Response.json({ ok: true, users });
+    }
+    const rows = await ctx.User.find({
+      handle: { $ne: session.handle },
+      $or: [{ handle: { $regex: q, $options: "i" } }, { name: { $regex: q, $options: "i" } }],
+    }).select("handle name avatar").limit(10).lean();
+    return Response.json({ ok: true, users: rows.map(publicUser) });
+  }
+
+  const lists = ctx ? await listDb(session, ctx) : listRuntime(session);
+  return Response.json({ ok: true, ...lists });
+}
+
 export async function POST(req) {
   const session = await getSession();
   if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
   const { action, handle } = await req.json().catch(() => ({}));
-  if (handle && (action === "request" || action === "accept")) {
-    const text = action === "request" ? `@${session.handle} sent you a friend request` : `@${session.handle} accepted your friend request`;
-    createNotification({ toHandle: handle, kind: "friend", text, link: "/" }).catch(() => {});
-  }
-  const conn = await connectDB();
-  if (!conn) return Response.json({ ok: true, mode: "dev", action, handle });
+  const target = clean(handle);
+  if (!target || target === session.handle) return Response.json({ ok: false, error: "Choose another user." }, { status: 400 });
 
-  const User = (await import("@/models/User")).default;
-  const Friendship = (await import("@/models/Friendship")).default;
-  const me = await User.findOne({ handle: session.handle });
-  const other = await User.findOne({ handle });
+  const ctx = await dbContext();
+  if (!ctx) {
+    const existing = runtimeFriendships.find((r) =>
+      (r.requester === session.handle && r.recipient === target) || (r.requester === target && r.recipient === session.handle)
+    );
+    if (action === "request") {
+      if (!existing) runtimeFriendships.push({ requester: session.handle, recipient: target, status: "pending", createdAt: Date.now() });
+    } else if (action === "accept" && existing?.recipient === session.handle) existing.status = "accepted";
+    else if ((action === "reject" && existing?.recipient === session.handle) || (action === "revoke" && existing?.requester === session.handle)) {
+      const i = runtimeFriendships.indexOf(existing);
+      if (i >= 0) runtimeFriendships.splice(i, 1);
+    }
+    return Response.json({ ok: true, mode: "dev" });
+  }
+
+  const [me, other] = await Promise.all([
+    ctx.User.findOne({ handle: session.handle }),
+    ctx.User.findOne({ handle: target }),
+  ]);
   if (!me || !other) return Response.json({ ok: false, error: "user not found" }, { status: 404 });
 
   if (action === "request") {
-    await Friendship.updateOne(
-      { requester: me._id, addressee: other._id },
-      { $setOnInsert: { status: "pending" } },
-      { upsert: true }
-    );
+    const reverse = await ctx.Friendship.findOne({ requester: other._id, addressee: me._id });
+    if (reverse?.status === "pending") {
+      reverse.status = "accepted";
+      await reverse.save();
+    } else {
+      await ctx.Friendship.updateOne({ requester: me._id, addressee: other._id }, { $setOnInsert: { status: "pending" } }, { upsert: true });
+    }
+    createNotification({ toHandle: target, kind: "friend", text: `@${session.handle} sent you a friend request`, link: "/" }).catch(() => {});
   } else if (action === "accept") {
-    await Friendship.updateOne(
-      { requester: other._id, addressee: me._id },
-      { $set: { status: "accepted" } }
-    );
+    await ctx.Friendship.updateOne({ requester: other._id, addressee: me._id, status: "pending" }, { $set: { status: "accepted" } });
+    createNotification({ toHandle: target, kind: "friend", text: `@${session.handle} accepted your friend request`, link: "/" }).catch(() => {});
+  } else if (action === "reject") {
+    await ctx.Friendship.deleteOne({ requester: other._id, addressee: me._id, status: "pending" });
+  } else if (action === "revoke") {
+    await ctx.Friendship.deleteOne({ requester: me._id, addressee: other._id, status: "pending" });
+  } else {
+    return Response.json({ ok: false, error: "unknown action" }, { status: 400 });
   }
-  return Response.json({ ok: true, action, handle });
+
+  return Response.json({ ok: true, action, handle: target });
 }

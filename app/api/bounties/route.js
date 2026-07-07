@@ -27,7 +27,7 @@ export async function POST(request) {
   const title = String(body.title || "").slice(0, 140).trim();
   if (title.length < 3) return NextResponse.json({ ok: false, error: "Give your idea a title (3+ chars)." }, { status: 400 });
   const detail = String(body.detail || "").slice(0, 500).trim();
-  const creatorHandle = String(body.creatorHandle || "orbitlab").slice(0, 40);
+  const creatorHandle = String(body.creatorHandle || session.handle).slice(0, 40);
 
   const conn = await connectDB();
   if (conn) {

@@ -8,6 +8,7 @@ import { rateLimit } from "@/lib/redis";
 import { hashPassword } from "@/lib/password";
 import { sendMail } from "@/lib/mail";
 import { logger } from "@/lib/logger";
+import { runtimeUsers } from "@/lib/runtimeStore";
 
 const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,6 +30,7 @@ export async function POST(req) {
   const conn = await connectDB();
   if (!conn) {
     if (process.env.NODE_ENV === "production") return Response.json({ ok: false, error: "Sign-up unavailable (no database configured)." }, { status: 503 });
+    if (!runtimeUsers.some((u) => u.handle === handle)) runtimeUsers.push({ handle, name, avatar: "", bio: "", hoursWatched: 0 });
     await setSession({ handle, name });
     return Response.json({ ok: true, user: { handle, name }, dev: true });
   }

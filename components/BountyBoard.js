@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 const STATUS_LABEL = { open: "Open", "in-production": "In production", fulfilled: "Fulfilled" };
 const STATUS_COLOR = { open: "var(--brand)", "in-production": "var(--amber)", fulfilled: "var(--muted)" };
@@ -35,7 +36,7 @@ export default function BountyBoard({ bounties }) {
     const was = !!voted[key];
     setVoted((v) => ({ ...v, [key]: !was }));
     setRows((r) => sortByVotes(r.map((x) => (keyOf(x) === key ? { ...x, votes: x.votes + (was ? -1 : 1) } : x))));
-    if (!b._id) return; // seed example without a persistent id
+    if (!b._id) return;
     const res = await fetch("/api/bounties/" + b._id, { method: "POST", credentials: "same-origin" });
     if (res.status === 401) { window.location.href = "/login"; return; }
     const d = await res.json().catch(() => ({}));
@@ -81,6 +82,11 @@ export default function BountyBoard({ bounties }) {
       </div>
 
       <div className="space-y-3">
+        {shown.length === 0 && (
+          <div className="rounded-xl px-4 py-6 text-sm" style={{ border: "1px solid var(--line)", color: "var(--muted)" }}>
+            No bounties yet - be the first to post one.
+          </div>
+        )}
         {shown.map((b) => {
           const key = keyOf(b);
           return (
@@ -94,7 +100,9 @@ export default function BountyBoard({ bounties }) {
                   <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ background: "var(--panel-3)", color: STATUS_COLOR[b.status] }}>{STATUS_LABEL[b.status]}</span>
                 </div>
                 {b.detail && <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>{b.detail}</p>}
-                <div className="mt-1 font-mono text-[11px]" style={{ color: "var(--muted-2)" }}>by @{b.submittedBy} · for @{b.creatorHandle}</div>
+                <div className="mt-1 font-mono text-[11px]" style={{ color: "var(--muted-2)" }}>
+                  by <Link href={`/u/${b.submittedBy}`} style={{ color: "var(--muted)" }}>@{b.submittedBy}</Link> · for <Link href={`/u/${b.creatorHandle}`} style={{ color: "var(--muted)" }}>@{b.creatorHandle}</Link>
+                </div>
                 {(canDelete(b) || isCreator(b)) && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
                     {isCreator(b) && ["open", "in-production", "fulfilled"].map((s) => (

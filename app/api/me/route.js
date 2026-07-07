@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { getSession, setSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { logger } from "@/lib/logger";
+import { runtimeUsers } from "@/lib/runtimeStore";
 
 const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
 
@@ -71,6 +72,14 @@ export async function PATCH(req) {
         ]);
       } catch (e) { logger.error("handle cascade failed", { msg: e?.message }); }
     }
+  } else {
+    let user = runtimeUsers.find((u) => u.handle === s.handle);
+    if (!user) {
+      user = { handle: s.handle, name: s.name || s.handle, avatar: "", bio: "", hoursWatched: 0 };
+      runtimeUsers.push(user);
+    }
+    if (newHandle) user.handle = newHandle;
+    Object.assign(user, upd);
   }
 
   const finalHandle = newHandle || s.handle;

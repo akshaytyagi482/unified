@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
 
-/* Load the YouTube IFrame Player API once, shared across the app. */
 let ytReady = null;
 function loadYT() {
   if (typeof window === "undefined") return Promise.resolve(null);
@@ -21,16 +20,24 @@ function loadYT() {
 }
 
 const FILTERS = {
-  none: "none", mono: "grayscale(1) contrast(1.05)", negative: "invert(1) hue-rotate(180deg)",
-  warm: "sepia(.35) saturate(1.4) hue-rotate(-12deg)", vivid: "saturate(1.8) contrast(1.1)",
-  cool: "saturate(1.2) hue-rotate(25deg) brightness(1.03)", noir: "grayscale(1) contrast(1.5) brightness(.9)",
+  none: "none",
+  mono: "grayscale(1) contrast(1.05)",
+  negative: "invert(1) hue-rotate(180deg)",
+  warm: "sepia(.35) saturate(1.4) hue-rotate(-12deg)",
+  vivid: "saturate(1.8) contrast(1.1)",
+  cool: "saturate(1.2) hue-rotate(25deg) brightness(1.03)",
+  noir: "grayscale(1) contrast(1.5) brightness(.9)",
 };
 const EMOJIS = ["😍", "🤯", "🔥", "😂", "😢", "👏", "💯", "👀"];
-const av = (id, w = 64) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
+
 function clock(s) {
   if (!isFinite(s) || s < 0) s = 0;
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60);
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
+}
+
+function Avatar({ src, name, size = "h-10 w-10" }) {
+  return src ? <img src={src} alt="" className={`${size} rounded-full object-cover`} /> : <span className={`grid ${size} place-items-center rounded-full text-sm font-bold`} style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(name || "?").charAt(0).toUpperCase()}</span>;
 }
 
 export default function WatchPlayer({ video, initialParty = "" }) {
@@ -53,11 +60,14 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [picker, setPicker] = useState(false);
   const [connected, setConnected] = useState(false);
   const [members, setMembers] = useState(1);
-  const [pins, setPins] = useState(() =>
-    (video.timestampReactions || []).map((r, i) => ({ id: r._id || "seed" + i, t: r.t || 0, emoji: r.emoji || "📍", note: r.note || "", who: r.authorName || "friend" }))
-  );
+  const [pins, setPins] = useState(() => (video.timestampReactions || []).map((r, i) => ({ id: r._id || "pin" + i, t: r.t || 0, emoji: r.emoji || "📍", note: r.note || "", who: r.authorName || "friend" })));
   const [chat, setChat] = useState([]);
   const [draft, setDraft] = useState("");
+  const [subscribed, setSubscribed] = useState(false);
+  const [playlists, setPlaylists] = useState([]);
+  const [convos, setConvos] = useState([]);
+  const [playlistOpen, setPlaylistOpen] = useState(false);
+  const [copyNote, setCopyNote] = useState("");
   const cap = 30;
   const myName = me?.name || me?.handle || "You";
 
@@ -65,20 +75,26 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   useEffect(() => { if (sharedParty) setPartyOpen(true); }, [sharedParty]);
   useEffect(() => {
     partyOpenRef.current = partyOpen;
-    if (!partyOpen) {
-      setConnected(false);
-      setMembers(1);
-      setChat([]);
-    }
+    if (!partyOpen) { setConnected(false); setMembers(1); setChat([]); }
   }, [partyOpen]);
+  useEffect(() => {
+    if (!me) return;
+    fetch("/api/playlists", { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setPlaylists(d.playlists || []); }).catch(() => {});
+    fetch("/api/messages", { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setConvos(d.conversations || []); }).catch(() => {});
+  }, [me]);
+  useEffect(() => {
+    if (!video.channelId) return;
+    fetch("/api/subscribe?channelId=" + encodeURIComponent(video.channelId), { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setSubscribed(!!d.subscribed); }).catch(() => {});
+  }, [video.channelId]);
 
-  /* Create the real YouTube player for this video. */
   useEffect(() => {
     let poll, cancelled = false;
     loadYT().then((YT) => {
       if (cancelled || !YT || !containerRef.current) return;
       const player = new YT.Player(containerRef.current, {
-        width: "100%", height: "100%", videoId: video.youtubeId,
+        width: "100%",
+        height: "100%",
+        videoId: video.youtubeId,
         playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 1, origin: window.location.origin },
         events: {
           onReady: () => { setReady(true); const d = player.getDuration && player.getDuration(); if (d) setDur(d); },
@@ -92,8 +108,10 @@ export default function WatchPlayer({ video, initialParty = "" }) {
       });
       playerRef.current = player;
       poll = setInterval(() => {
-        const p = playerRef.current; if (!p || !p.getCurrentTime) return;
-        const ct = p.getCurrentTime() || 0; const d = (p.getDuration && p.getDuration()) || 0;
+        const p = playerRef.current;
+        if (!p || !p.getCurrentTime) return;
+        const ct = p.getCurrentTime() || 0;
+        const d = (p.getDuration && p.getDuration()) || 0;
         setT(ct); if (d) setDur(d);
         if (partyOpenRef.current && playingRef.current && socket && !applyingRemote.current && Math.abs(ct - lastAnchor.current) >= 3) {
           lastAnchor.current = ct; socket.emit("party:anchor", { partyId, anchor: ct, isPlaying: true });
@@ -110,13 +128,9 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     socket.emit("party:anchor", { partyId, anchor: ct, isPlaying });
   }
 
-  /* Join the party rooms + wire live sync, members, chat, reactions. */
   useEffect(() => {
     if (!partyOpen) return;
-    if (!socket) {
-      setConnected(false);
-      return;
-    }
+    if (!socket) { setConnected(false); return; }
     setConnected(true);
     socket.emit("presence:hello", { handle: me?.handle || "you", name: myName });
     socket.emit("presence:watching", partyId);
@@ -138,7 +152,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     const onChat = (line) => setChat((c) => (line?.id && c.some((x) => x.id === line.id) ? c : [...c, line]));
     const onReaction = ({ videoSlug, reaction }) => {
       if (videoSlug !== partyId) return;
-      if (reaction?.authorName && reaction.authorName === myName) return; // already shown optimistically
+      if (reaction?.authorName && reaction.authorName === myName) return;
       setPins((p) => [...p, { id: "live" + Date.now() + Math.random(), t: reaction.t || 0, emoji: reaction.emoji || "📍", note: reaction.note || "", who: reaction.authorName || "friend" }]);
     };
     socket.on("party:sync", onSync);
@@ -150,7 +164,6 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   }, [socket, partyId, me, partyOpen]);
 
   const seekTo = (sec) => { const p = playerRef.current; if (p && p.seekTo) { p.seekTo(sec, true); p.playVideo && p.playVideo(); } };
-
   const dropPin = async (emoji) => {
     const p = playerRef.current; const at = p && p.getCurrentTime ? p.getCurrentTime() : t;
     setPicker(false);
@@ -158,7 +171,6 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     if (partyOpen && socket) socket.emit("reaction:add", { videoSlug: partyId, reaction: { t: at, emoji, note: "", authorName: myName } });
     try { await fetch("/api/reactions", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ slug: partyId, t: at, emoji }) }); } catch {}
   };
-
   const sendChat = () => {
     if (!partyOpen || !draft.trim()) return;
     const line = { id: "c" + Date.now() + Math.random(), who: myName, body: draft.trim() };
@@ -166,96 +178,96 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     if (socket) socket.emit("chat:message", { room: partyId, line });
     setDraft("");
   };
+  const toggleSubscribe = async () => {
+    if (!me) { window.location.href = "/login"; return; }
+    if (!video.channelId) return;
+    const d = await fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ channelId: video.channelId, channelTitle: video.channelName, channelAvatar: video.channelAvatar, subscriberCount: video.channelSubscriberCount }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok) setSubscribed(!!d.subscribed);
+  };
+  const addToPlaylist = async (playlist) => {
+    const d = await fetch("/api/playlists/" + playlist._id, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "add-video", youtubeId: video.youtubeId, title: video.title, thumbnail: video.thumbnail }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok) { setPlaylists((rows) => rows.map((p) => p._id === playlist._id ? d.playlist : p)); setPlaylistOpen(false); }
+  };
+  const copyPartyLink = async () => {
+    const url = partyUrl();
+    try { await navigator.clipboard.writeText(url); setCopyNote("Party link copied."); }
+    catch { setCopyNote(url); }
+    setTimeout(() => setCopyNote(""), 2500);
+  };
+  const partyUrl = () => `${window.location.origin}/watch/${video.slug}?party=${encodeURIComponent(partyId)}`;
+  const sendInvite = async (threadId) => {
+    const d = await fetch("/api/messages/" + threadId, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ body: `Join my watch party: ${partyUrl()}` }) }).then((r) => r.json()).catch(() => ({}));
+    setCopyNote(d.ok ? "Invite sent." : d.error || "Could not send invite.");
+    setTimeout(() => setCopyNote(""), 2500);
+  };
 
   const pct = dur ? Math.min(100, (t / dur) * 100) : 0;
+  const channelHref = video.channelId ? `/channel/${video.channelId}` : "#";
 
   return (
     <div className={`grid gap-6 ${partyOpen ? "lg:grid-cols-[1fr_320px]" : ""}`}>
-      {/* ---- Left: real YouTube player ---- */}
       <div>
         <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>
-          <div className="aspect-video w-full" style={{ filter: FILTERS[filter] }}>
-            <div ref={containerRef} className="h-full w-full" />
-          </div>
-          {!ready && <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm" style={{ color: "var(--muted)" }}>Loading player…</div>}
+          <div className="aspect-video w-full" style={{ filter: FILTERS[filter] }}><div ref={containerRef} className="h-full w-full" /></div>
+          {!ready && <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm" style={{ color: "var(--muted)" }}>Loading player...</div>}
         </div>
 
-        {/* Reactions timeline — friend pins bound to real time, click to jump */}
         <div className="card mt-3 p-3">
           <div className="mb-1 flex items-center gap-3 text-xs">
             <span className="rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>reactions</span>
             <span className="font-mono" style={{ color: "var(--muted)" }}>{clock(t)} / {clock(dur)}</span>
-            <button onClick={() => setPicker((p) => !p)} className="ml-auto rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>📍 React here</button>
+            <button onClick={() => setPicker((p) => !p)} className="ml-auto rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>React here</button>
           </div>
-          <div onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seekTo(((e.clientX - r.left) / r.width) * (dur || 0)); }}
-            className="relative mt-2 h-2 cursor-pointer rounded-full" style={{ background: "var(--panel-3)" }}>
+          <div onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seekTo(((e.clientX - r.left) / r.width) * (dur || 0)); }} className="relative mt-2 h-2 cursor-pointer rounded-full" style={{ background: "var(--panel-3)" }}>
             <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: "var(--brand)" }} />
             <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${pct}%`, background: "#fff", border: "1px solid var(--brand)" }} />
-            {pins.map((pin) => (
-              <div key={pin.id} className="group absolute -top-1 -translate-x-1/2" style={{ left: `${dur ? (pin.t / dur) * 100 : 0}%` }}
-                onClick={(e) => { e.stopPropagation(); seekTo(pin.t); }} title={`${pin.who}: ${pin.note || "reacted"}`}>
-                <span className="block cursor-pointer text-sm leading-none">{pin.emoji}</span>
-                <span className="pointer-events-none absolute bottom-6 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded px-2 py-1 text-[11px] group-hover:block" style={{ background: "#000", color: "#fff" }}>
-                  <b>{pin.who}</b>{pin.note ? " · " + pin.note : ""} · {clock(pin.t)}
-                </span>
-              </div>
-            ))}
+            {pins.map((pin) => <div key={pin.id} className="group absolute -top-1 -translate-x-1/2" style={{ left: `${dur ? (pin.t / dur) * 100 : 0}%` }} onClick={(e) => { e.stopPropagation(); seekTo(pin.t); }} title={`${pin.who}: ${pin.note || "reacted"}`}><span className="block cursor-pointer text-sm leading-none">{pin.emoji}</span></div>)}
           </div>
-          {picker && (
-            <div className="mt-2 flex gap-1.5 rounded-lg p-2" style={{ background: "var(--panel-3)" }}>
-              {EMOJIS.map((e) => <button key={e} onClick={() => dropPin(e)} className="text-lg transition-transform hover:scale-125">{e}</button>)}
-            </div>
-          )}
+          {picker && <div className="mt-2 flex gap-1.5 rounded-lg p-2" style={{ background: "var(--panel-3)" }}>{EMOJIS.map((e) => <button key={e} onClick={() => dropPin(e)} className="text-lg transition-transform hover:scale-125">{e}</button>)}</div>}
         </div>
 
-        {/* Personal video filter — yours only */}
         <div className="card mt-3 p-3">
-          <div className="mb-2 text-xs font-semibold" style={{ color: "var(--muted)" }}>Video filter — yours only</div>
-          <div className="flex flex-wrap gap-1.5">
-            {Object.keys(FILTERS).map((f) => <button key={f} onClick={() => setFilter(f)} className="chip capitalize" data-active={filter === f ? "true" : "false"}>{f}</button>)}
-          </div>
-          <div className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Captions, quality and speed live in the player’s own ⚙ menu — each viewer sets their own, without affecting the party.</div>
+          <div className="mb-2 text-xs font-semibold" style={{ color: "var(--muted)" }}>Video filter - yours only</div>
+          <div className="flex flex-wrap gap-1.5">{Object.keys(FILTERS).map((f) => <button key={f} onClick={() => setFilter(f)} className="chip capitalize" data-active={filter === f ? "true" : "false"}>{f}</button>)}</div>
+          <div className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Captions, quality and speed live in the player's own menu. Each viewer sets their own.</div>
         </div>
 
-        {!partyOpen && (
-          <div className="mt-3">
-            <button onClick={() => setPartyOpen(true)} className="btn-brand rounded-xl px-5 py-2.5 text-sm">
-              Start a watch party
-            </button>
-          </div>
-        )}
+        {!partyOpen && <div className="mt-3"><button onClick={() => setPartyOpen(true)} className="btn-brand rounded-xl px-5 py-2.5 text-sm">Start a watch party</button></div>}
 
-        {/* Meta */}
         <div className="mt-4">
           <h1 className="font-display text-xl font-bold leading-snug">{video.title}</h1>
-          <div className="mt-2 flex items-center gap-3">
-            <img src={video.channelAvatar || av("photo-1520975916090-3105956dac38")} alt="" className="h-10 w-10 rounded-full object-cover" />
-            <div className="flex-1"><div className="text-sm font-semibold">{video.channelName}</div><div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{(video.views || 0).toLocaleString()} views</div></div>
-            <Link href="/clubs" className="rounded-full px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Visit club</Link>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Link href={channelHref}><Avatar src={video.channelAvatar} name={video.channelName} /></Link>
+            <div className="min-w-0 flex-1"><Link href={channelHref} className="text-sm font-semibold">{video.channelName}</Link><div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{(video.views || 0).toLocaleString()} views</div></div>
+            <div className="relative flex flex-wrap gap-2">
+              {me && <button onClick={() => setPlaylistOpen((v) => !v)} className="rounded-full px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Add to playlist</button>}
+              <button onClick={toggleSubscribe} className={subscribed ? "rounded-full px-3 py-1.5 text-xs font-semibold" : "btn-brand rounded-full px-3 py-1.5 text-xs font-semibold"} style={subscribed ? { border: "1px solid var(--line-2)", color: "var(--muted)" } : undefined}>{subscribed ? "Subscribed" : "Subscribe"}</button>
+              {playlistOpen && <div className="absolute right-0 top-9 z-20 w-56 overflow-hidden rounded-xl p-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)", boxShadow: "0 12px 40px rgba(0,0,0,.35)" }}>{playlists.length ? playlists.map((p) => <button key={p._id} onClick={() => addToPlaylist(p)} className="block w-full rounded-lg px-2 py-2 text-left text-xs hover:bg-white/5">{p.title}</button>) : <div className="px-2 py-2 text-xs" style={{ color: "var(--muted)" }}>Create a playlist from your profile first.</div>}</div>}
+            </div>
           </div>
           {video.description && <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--muted)" }}>{video.description}</p>}
         </div>
       </div>
 
-      {/* ---- Right: watch party ---- */}
       {partyOpen && <div className="space-y-4">
         <div className="card p-4">
           <div className="flex items-center justify-between"><h2 className="font-display text-sm font-bold">Watch Party</h2><span className="font-mono text-[11px]" style={{ color: "var(--brand)" }}>{members}/{cap}</span></div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--panel-3)" }}><div className="h-full rounded-full" style={{ width: `${(members / cap) * 100}%`, background: "var(--brand)" }} /></div>
-          <p className="mt-3 text-[11px]" style={{ color: "var(--muted)" }}>Everyone watches together — play, pause and seek stay in sync. Captions, speed, quality and filters stay personal.</p>
-          <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "● live sync connected" : "○ local mode — run `npm run socket` for real sync"}</div>
+          <p className="mt-3 text-[11px]" style={{ color: "var(--muted)" }}>Everyone watches together. Play, pause and seek stay in sync.</p>
+          <button onClick={copyPartyLink} className="mt-3 w-full rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Invite friends</button>
+          {convos.length > 0 && <div className="mt-2 space-y-1">{convos.slice(0, 4).map((c) => <button key={c.id} onClick={() => sendInvite(c.id)} className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px]" style={{ background: "var(--panel-3)", color: "var(--ink)" }}>Send to {c.title}</button>)}</div>}
+          {copyNote && <div className="mt-2 break-all text-[10px]" style={{ color: "var(--brand)" }}>{copyNote}</div>}
+          <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : "local mode - run `npm run socket` for real sync"}</div>
         </div>
 
         <div className="card flex h-80 flex-col p-4">
           <h3 className="mb-2 text-xs font-semibold" style={{ color: "var(--muted)" }}>Party chat</h3>
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-            {chat.length === 0 && <div className="text-[11px]" style={{ color: "var(--muted-2)" }}>Say hi to the party…</div>}
-            {chat.map((c, i) => (
-              <div key={c.id || i} className="text-sm"><span className="font-semibold" style={{ color: c.who === myName ? "var(--brand)" : "var(--ink)" }}>{c.who}</span> <span style={{ color: "var(--muted)" }}>{c.body}</span></div>
-            ))}
+            {chat.length === 0 && <div className="text-[11px]" style={{ color: "var(--muted-2)" }}>Say hi to the party...</div>}
+            {chat.map((c, i) => <div key={c.id || i} className="text-sm"><span className="font-semibold" style={{ color: c.who === myName ? "var(--brand)" : "var(--ink)" }}>{c.who}</span> <span style={{ color: "var(--muted)" }}>{c.body}</span></div>)}
           </div>
           <div className="mt-2 flex gap-2">
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendChat()} placeholder="Message the party…" className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendChat()} placeholder="Message the party..." className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} />
             <button onClick={sendChat} className="btn-brand rounded-lg px-3 text-sm">Send</button>
           </div>
         </div>

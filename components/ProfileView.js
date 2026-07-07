@@ -1,12 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useTheme } from "./ThemeProvider";
 import { fileToResizedDataUrl } from "@/lib/clientImage";
 
 const TABS = ["Playlists", "Subscriptions", "Achievements"];
 
-export default function ProfileView({ user, achievements, videos }) {
+function fmt(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(n || 0);
+}
+
+export default function ProfileView({ user, achievements }) {
   const { isVip } = useTheme();
   const [tab, setTab] = useState("Playlists");
   const [me, setMe] = useState(null);
@@ -14,10 +21,18 @@ export default function ProfileView({ user, achievements, videos }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: user.name || "", bio: user.bio || "", avatar: user.avatar || "", handle: user.handle || "" });
   const [note, setNote] = useState("");
+  const [playlists, setPlaylists] = useState([]);
+  const [subscriptions, setSubscriptions] = useState([]);
+  const [newPlaylist, setNewPlaylist] = useState("");
   const viewerAchievements = achievements.filter((a) => a.audience === "viewer");
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
   const isMe = !!(me && me.handle === profile.handle);
+
+  useEffect(() => {
+    fetch("/api/playlists?owner=" + encodeURIComponent(profile.handle), { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setPlaylists(d.playlists || []); }).catch(() => {});
+    fetch("/api/subscribe?owner=" + encodeURIComponent(profile.handle), { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setSubscriptions(d.subscriptions || []); }).catch(() => {});
+  }, [profile.handle]);
 
   async function onPickAvatar(e) {
     const file = e.target.files?.[0]; if (!file) return;
@@ -30,7 +45,7 @@ export default function ProfileView({ user, achievements, videos }) {
     if (!d.ok) { setNote(d.error || "Could not save."); return; }
     if (d.handleChanged) { window.location.href = "/u/" + form.handle; return; }
     setProfile((p) => ({ ...p, ...form })); setEditing(false);
-    setNote(d.dev ? "Saved (note: not persisted without a database)." : "Profile updated."); setTimeout(() => setNote(""), 3000);
+    setNote(d.dev ? "Saved for this session." : "Profile updated."); setTimeout(() => setNote(""), 3000);
   }
   async function deleteAccount() {
     if (typeof window !== "undefined" && !window.confirm("Delete your account permanently? This removes your profile, videos and posts. This can't be undone.")) return;
@@ -38,35 +53,47 @@ export default function ProfileView({ user, achievements, videos }) {
     if (d.ok) window.location.href = "/";
     else setNote(d.error || "Could not delete account.");
   }
-
-  const playlists = [
-    { title: "Late-night lo-fi", count: 42, cover: videos[4]?.thumbnail },
-    { title: "Ocean stuff", count: 18, cover: videos[3]?.thumbnail },
-    { title: "Rewatch forever", count: 9, cover: videos[0]?.thumbnail },
-  ];
-  const subs = videos.slice(0, 3);
+  async function createPlaylist() {
+    const title = newPlaylist.trim();
+    if (!title) return;
+    const d = await fetch("/api/playlists", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ title }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok) { setPlaylists((p) => [d.playlist, ...p]); setNewPlaylist(""); }
+    else setNote(d.error || "Could not create playlist.");
+  }
+  async function renamePlaylist(p) {
+    const title = typeof window !== "undefined" ? window.prompt("Playlist name", p.title) : null;
+    if (!title?.trim()) return;
+    const d = await fetch("/api/playlists/" + p._id, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ title: title.trim() }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok) setPlaylists((rows) => rows.map((x) => x._id === p._id ? d.playlist : x));
+  }
+  async function deletePlaylist(p) {
+    await fetch("/api/playlists/" + p._id, { method: "DELETE", credentials: "same-origin" });
+    setPlaylists((rows) => rows.filter((x) => x._id !== p._id));
+  }
+  async function unsubscribe(s) {
+    const d = await fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ channelId: s.channelId, channelTitle: s.channelTitle, channelAvatar: s.channelAvatar, subscriberCount: s.subscriberCount }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok && !d.subscribed) setSubscriptions((rows) => rows.filter((x) => x.channelId !== s.channelId));
+  }
+  async function addFriend() {
+    if (!me) { window.location.href = "/login"; return; }
+    const d = await fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "request", handle: profile.handle }) }).then((r) => r.json()).catch(() => ({}));
+    setNote(d.ok ? "Friend request sent." : d.error || "Could not send request.");
+  }
 
   return (
     <div className="space-y-6">
-      {/* Separation note */}
       <div className="rounded-xl px-3 py-2 text-xs" style={{ background: "var(--panel-2)", border: "1px solid var(--line)", color: "var(--muted)" }}>
-        This is a <b style={{ color: "var(--ink)" }}>viewer profile</b> — bio, playlists, subscriptions and achievements.
-        Channel management lives separately in <a href="/studio" style={{ color: "var(--brand)" }}>Creator Studio</a>.
+        This is a <b style={{ color: "var(--ink)" }}>viewer profile</b>. Channel management lives separately in <Link href="/studio" style={{ color: "var(--brand)" }}>Creator Studio</Link>.
       </div>
 
-      {/* Header */}
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-        <img src={profile.avatar} alt={profile.name}
-          className="h-24 w-24 rounded-full object-cover"
-          style={{ border: `3px solid ${isVip || user.isVip ? "var(--amber)" : "var(--brand)"}` }} />
+        {profile.avatar ? <img src={profile.avatar} alt={profile.name} className="h-24 w-24 rounded-full object-cover" style={{ border: `3px solid ${isVip || user.isVip ? "var(--amber)" : "var(--brand)"}` }} /> : <span className="grid h-24 w-24 place-items-center rounded-full text-3xl font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)", border: "3px solid var(--brand)" }}>{(profile.name || profile.handle).charAt(0).toUpperCase()}</span>}
         <div className="flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-2xl font-extrabold">{profile.name}</h1>
-            {(isVip || user.isVip) && (
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
-                style={{ background: "var(--amber)", color: "#1a1204" }}>VIP</span>
-            )}
-            {isMe && !editing && <button onClick={() => { setForm({ name: profile.name || "", bio: profile.bio || "", avatar: profile.avatar || "", handle: profile.handle || "" }); setEditing(true); }} className="ml-2 rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Edit profile</button>}
+            {(isVip || user.isVip) && <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ background: "var(--amber)", color: "#1a1204" }}>VIP</span>}
+            {isMe && !editing && <button onClick={() => { setForm({ name: profile.name || "", bio: profile.bio || "", avatar: profile.avatar || "", handle: profile.handle || "" }); setEditing(true); }} className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Edit profile</button>}
+            {!isMe && <button onClick={addFriend} className="btn-brand rounded-full px-3 py-1 text-xs">Add friend</button>}
           </div>
           <div className="font-mono text-xs" style={{ color: "var(--muted)" }}>@{profile.handle}</div>
           {editing ? (
@@ -84,7 +111,7 @@ export default function ProfileView({ user, achievements, videos }) {
               <div className="flex gap-2"><button onClick={saveProfile} className="btn-brand rounded-lg px-4 py-1.5 text-sm">Save</button><button onClick={() => setEditing(false)} className="rounded-lg px-4 py-1.5 text-sm" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>Cancel</button></div>
             </div>
           ) : (
-            <p className="mt-2 max-w-lg text-sm" style={{ color: "var(--muted)" }}>{profile.bio}</p>
+            <p className="mt-2 max-w-lg text-sm" style={{ color: "var(--muted)" }}>{profile.bio || "No bio yet."}</p>
           )}
           {note && <div className="mt-1 text-[11px]" style={{ color: "var(--brand)" }}>{note}</div>}
           <div className="mt-3 flex gap-5">
@@ -96,51 +123,41 @@ export default function ProfileView({ user, achievements, videos }) {
         </div>
       </div>
 
-      {/* Tabs */}
       <div className="flex gap-2 border-b pb-2" style={{ borderColor: "var(--line)" }}>
-        {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm"
-            style={{
-              background: tab === t ? "var(--panel-2)" : "transparent",
-              color: tab === t ? "var(--ink)" : "var(--muted)",
-              fontWeight: tab === t ? 600 : 400,
-            }}>
-            {t}
-          </button>
-        ))}
+        {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
       </div>
 
       {tab === "Playlists" && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {playlists.map((p) => (
-            <div key={p.title} className="overflow-hidden rounded-xl2" style={{ border: "1px solid var(--line)" }}>
-              <div className="relative">
-                <img src={p.cover} alt="" className="aspect-video w-full object-cover" />
-                <span className="absolute bottom-2 right-2 rounded px-1.5 py-0.5 font-mono text-[11px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>
-                  {p.count} videos
-                </span>
-              </div>
-              <div className="p-3 text-sm font-semibold">{p.title}</div>
+        <section className="space-y-4">
+          {isMe && (
+            <div className="card flex max-w-xl gap-2 p-3">
+              <input value={newPlaylist} onChange={(e) => setNewPlaylist(e.target.value)} onKeyDown={(e) => e.key === "Enter" && createPlaylist()} placeholder="Create playlist" className="field" />
+              <button onClick={createPlaylist} className="btn-brand shrink-0 rounded-lg px-3 text-sm">Create</button>
             </div>
-          ))}
-        </div>
+          )}
+          {playlists.length === 0 ? <Empty text={isMe ? "No playlists yet. Create one to start saving videos." : "No public playlists yet."} /> : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {playlists.map((p) => <PlaylistCard key={p._id} p={p} isMe={isMe} onRename={renamePlaylist} onDelete={deletePlaylist} />)}
+            </div>
+          )}
+        </section>
       )}
 
       {tab === "Subscriptions" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {subs.map((s) => (
-            <div key={s.slug} className="card flex items-center gap-3 p-3">
-              <img src={s.channelAvatar} alt="" className="h-11 w-11 rounded-full object-cover" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{s.channelName}</div>
-                <div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>subscribed</div>
+        subscriptions.length === 0 ? <Empty text={isMe ? "No subscriptions yet." : "No public subscriptions yet."} /> : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {subscriptions.map((s) => (
+              <div key={s.channelId} className="card flex items-center gap-3 p-4">
+                <Link href={`/channel/${s.channelId}`} className="shrink-0">{s.channelAvatar ? <img src={s.channelAvatar} alt="" className="h-14 w-14 rounded-full object-cover" /> : <span className="grid h-14 w-14 place-items-center rounded-full text-lg font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(s.channelTitle || "?").charAt(0).toUpperCase()}</span>}</Link>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/channel/${s.channelId}`} className="truncate text-sm font-semibold">{s.channelTitle}</Link>
+                  <div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{fmt(s.subscriberCount)} subscribers</div>
+                </div>
+                {isMe && <button onClick={() => unsubscribe(s)} className="rounded-full px-3 py-1 text-xs" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>Unsubscribe</button>}
               </div>
-              <button className="rounded-full px-3 py-1 text-xs" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>
-                Subscribed
-              </button>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )
       )}
 
       {tab === "Achievements" && (
@@ -149,24 +166,12 @@ export default function ProfileView({ user, achievements, videos }) {
             const pct = Math.min(100, Math.round(((user.hoursWatched || 0) / (a.threshold || 1)) * 100));
             const unlocked = (user.hoursWatched || 0) >= (a.threshold || 0) || a.tier === "teal";
             return (
-              <div key={a.key} className="card flex items-center gap-4 p-4"
-                style={{ opacity: unlocked ? 1 : 0.75 }}>
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl"
-                  style={{ background: "var(--panel-3)" }}>{a.icon}</div>
+              <div key={a.key} className="card flex items-center gap-4 p-4" style={{ opacity: unlocked ? 1 : 0.75 }}>
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl" style={{ background: "var(--panel-3)" }}>{a.icon}</div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold">{a.title}</h3>
-                    <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase"
-                      style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{a.tier}</span>
-                  </div>
+                  <div className="flex items-center gap-2"><h3 className="font-semibold">{a.title}</h3><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{a.tier}</span></div>
                   <p className="text-xs" style={{ color: "var(--muted)" }}>{a.description}</p>
-                  {!unlocked && a.threshold ? (
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--panel-3)" }}>
-                      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--brand)" }} />
-                    </div>
-                  ) : (
-                    <div className="mt-1 font-mono text-[10px]" style={{ color: "var(--brand)" }}>unlocked ✓</div>
-                  )}
+                  {!unlocked && a.threshold ? <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--panel-3)" }}><div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--brand)" }} /></div> : <div className="mt-1 font-mono text-[10px]" style={{ color: "var(--brand)" }}>unlocked</div>}
                 </div>
               </div>
             );
@@ -175,6 +180,26 @@ export default function ProfileView({ user, achievements, videos }) {
       )}
     </div>
   );
+}
+
+function PlaylistCard({ p, isMe, onRename, onDelete }) {
+  const cover = p.videos?.[0]?.thumbnail;
+  return (
+    <div className="overflow-hidden rounded-xl2" style={{ border: "1px solid var(--line)" }}>
+      <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
+        {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-sm" style={{ color: "var(--muted)" }}>Empty playlist</div>}
+        <span className="absolute bottom-2 right-2 rounded px-1.5 py-0.5 font-mono text-[11px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>{p.videos?.length || 0} videos</span>
+      </div>
+      <div className="p-3">
+        <div className="text-sm font-semibold">{p.title}</div>
+        {isMe && <div className="mt-2 flex gap-3 text-[11px]"><button onClick={() => onRename(p)} style={{ color: "var(--brand)" }}>Rename</button><button onClick={() => onDelete(p)} style={{ color: "var(--coral)" }}>Delete</button></div>}
+      </div>
+    </div>
+  );
+}
+
+function Empty({ text }) {
+  return <div className="rounded-xl px-4 py-6 text-sm" style={{ border: "1px solid var(--line)", color: "var(--muted)" }}>{text}</div>;
 }
 
 function Stat({ label, value }) {

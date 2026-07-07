@@ -5,7 +5,7 @@ import { setSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
 import { verifyPassword } from "@/lib/password";
-import * as seed from "@/lib/seedData";
+import { runtimeUsers } from "@/lib/runtimeStore";
 
 export async function POST(req) {
   const { handle, password } = await req.json().catch(() => ({}));
@@ -31,7 +31,7 @@ export async function POST(req) {
   // No database: dev-only convenience so the app is explorable without infra.
   if (process.env.NODE_ENV === "production")
     return Response.json({ ok: false, error: "Login is unavailable (no database configured)." }, { status: 503 });
-  const u = seed.users.find((x) => x.handle === id) || { handle: id, name: id };
-  await setSession({ handle: u.handle, name: u.name });
-  return Response.json({ ok: true, user: { handle: u.handle, name: u.name }, dev: true });
+  if (!runtimeUsers.some((u) => u.handle === id)) runtimeUsers.push({ handle: id, name: id, avatar: "", bio: "", hoursWatched: 0 });
+  await setSession({ handle: id, name: id });
+  return Response.json({ ok: true, user: { handle: id, name: id }, dev: true });
 }

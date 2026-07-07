@@ -2,8 +2,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 import { getVideos, getClubs } from "@/lib/data";
 import { connectDB } from "@/lib/mongodb";
-import * as seed from "@/lib/seedData";
 import { getYouTubeVideos } from "@/lib/youtubeApi";
+import { runtimeUsers } from "@/lib/runtimeStore";
 
 export async function GET(req) {
   const url = new URL(req.url);
@@ -31,7 +31,7 @@ export async function GET(req) {
     const rows = await User.find({ $or: [{ handle: { $regex: q, $options: "i" } }, { name: { $regex: q, $options: "i" } }] }).select("handle name avatar").limit(12).lean();
     users = rows.map((u) => ({ handle: u.handle, name: u.name, avatar: u.avatar }));
   } else {
-    users = seed.users.filter((u) => u.handle.toLowerCase().includes(q) || (u.name || "").toLowerCase().includes(q)).slice(0, 12).map((u) => ({ handle: u.handle, name: u.name, avatar: u.avatar }));
+    users = runtimeUsers.filter((u) => u.handle.includes(q) || (u.name || "").toLowerCase().includes(q)).slice(0, 12).map((u) => ({ handle: u.handle, name: u.name, avatar: u.avatar }));
   }
   return Response.json({ ok: true, q, videos: vids, clubs: cl, users });
 }
