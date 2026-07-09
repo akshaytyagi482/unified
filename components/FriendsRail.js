@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
+import FriendsPanel from "./FriendsPanel";
 
 const label = { watching: "watching now", online: "online", idle: "away", offline: "offline" };
 
@@ -69,7 +70,9 @@ export default function FriendsRail() {
         <h2 className="font-display text-sm font-bold">Friends</h2>
         {me && <button onClick={() => setOpen((v) => !v)} className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Add Friend</button>}
       </div>
-
+      <aside className="sticky top-[57px] hidden h-[calc(100vh-57px)] w-72 shrink-0 overflow-y-auto px-3 py-5 xl:block" style={{ borderLeft: "1px solid var(--line)" }}>
+      <FriendsPanel />
+    </aside>
       {me === undefined ? (
         <p className="px-1 text-sm" style={{ color: "var(--muted)" }}>Loading...</p>
       ) : !me ? (

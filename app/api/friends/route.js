@@ -119,10 +119,10 @@ export async function POST(req) {
     } else {
       await ctx.Friendship.updateOne({ requester: me._id, addressee: other._id }, { $setOnInsert: { status: "pending" } }, { upsert: true });
     }
-    createNotification({ toHandle: target, kind: "friend", text: `@${session.handle} sent you a friend request`, link: "/" }).catch(() => {});
+    createNotification({ toHandle: target, kind: "friend", text: `@${session.handle} sent you a friend request`, link: "/friends" }).catch(() => {});
   } else if (action === "accept") {
     await ctx.Friendship.updateOne({ requester: other._id, addressee: me._id, status: "pending" }, { $set: { status: "accepted" } });
-    createNotification({ toHandle: target, kind: "friend", text: `@${session.handle} accepted your friend request`, link: "/" }).catch(() => {});
+    createNotification({ toHandle: target, kind: "friend", text: `@${session.handle} accepted your friend request`, link: "/friends" }).catch(() => {});
   } else if (action === "reject") {
     await ctx.Friendship.deleteOne({ requester: other._id, addressee: me._id, status: "pending" });
   } else if (action === "revoke") {
