@@ -127,6 +127,8 @@ export async function POST(req) {
     await ctx.Friendship.deleteOne({ requester: other._id, addressee: me._id, status: "pending" });
   } else if (action === "revoke") {
     await ctx.Friendship.deleteOne({ requester: me._id, addressee: other._id, status: "pending" });
+  } else if (action === "remove") {
+    await ctx.Friendship.deleteOne({ $or: [{ requester: me._id, addressee: other._id }, { requester: other._id, addressee: me._id }], status: "accepted" });
   } else {
     return Response.json({ ok: false, error: "unknown action" }, { status: 400 });
   }

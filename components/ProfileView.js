@@ -24,6 +24,7 @@ export default function ProfileView({ user, achievements }) {
   const [playlists, setPlaylists] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [newPlaylist, setNewPlaylist] = useState("");
+  const [friendStatus, setFriendStatus] = useState("none");
   const viewerAchievements = achievements.filter((a) => a.audience === "viewer");
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
@@ -33,6 +34,18 @@ export default function ProfileView({ user, achievements }) {
     fetch("/api/playlists?owner=" + encodeURIComponent(profile.handle), { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setPlaylists(d.playlists || []); }).catch(() => {});
     fetch("/api/subscribe?owner=" + encodeURIComponent(profile.handle), { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setSubscriptions(d.subscriptions || []); }).catch(() => {});
   }, [profile.handle]);
+
+  async function loadFriendStatus() {
+    if (!me || me.handle === profile.handle) { setFriendStatus("none"); return; }
+    const d = await fetch("/api/friends", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
+    if (!d.ok) return;
+    const h = profile.handle;
+    if ((d.friends || []).some((u) => u.handle === h)) setFriendStatus("friends");
+    else if ((d.sent || []).some((u) => u.handle === h)) setFriendStatus("sent");
+    else if ((d.incoming || []).some((u) => u.handle === h)) setFriendStatus("incoming");
+    else setFriendStatus("none");
+  }
+  useEffect(() => { loadFriendStatus(); }, [me, profile.handle]);
 
   async function onPickAvatar(e) {
     const file = e.target.files?.[0]; if (!file) return;
@@ -74,10 +87,14 @@ export default function ProfileView({ user, achievements }) {
     const d = await fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ channelId: s.channelId, channelTitle: s.channelTitle, channelAvatar: s.channelAvatar, subscriberCount: s.subscriberCount }) }).then((r) => r.json()).catch(() => ({}));
     if (d.ok && !d.subscribed) setSubscriptions((rows) => rows.filter((x) => x.channelId !== s.channelId));
   }
-  async function addFriend() {
+  async function friendAction(action) {
     if (!me) { window.location.href = "/login"; return; }
-    const d = await fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "request", handle: profile.handle }) }).then((r) => r.json()).catch(() => ({}));
-    setNote(d.ok ? "Friend request sent." : d.error || "Could not send request.");
+    const d = await fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action, handle: profile.handle }) }).then((r) => r.json()).catch(() => ({}));
+    if (!d.ok) { setNote(d.error || "Could not update friend."); return; }
+    if (action === "request") setNote("Friend request sent.");
+    else if (action === "accept") setNote("You are now friends.");
+    else setNote("");
+    await loadFriendStatus();
   }
 
   return (
@@ -93,7 +110,17 @@ export default function ProfileView({ user, achievements }) {
             <h1 className="font-display text-2xl font-extrabold">{profile.name}</h1>
             {(isVip || user.isVip) && <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ background: "var(--amber)", color: "#1a1204" }}>VIP</span>}
             {isMe && !editing && <button onClick={() => { setForm({ name: profile.name || "", bio: profile.bio || "", avatar: profile.avatar || "", handle: profile.handle || "" }); setEditing(true); }} className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Edit profile</button>}
-            {!isMe && <button onClick={addFriend} className="btn-brand rounded-full px-3 py-1 text-xs">Add friend</button>}
+            {!isMe && (
+              friendStatus === "friends" ? (
+                <button onClick={() => friendAction("remove")} className="rounded-full px-3 py-1 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>Remove friend</button>
+              ) : friendStatus === "sent" ? (
+                <button onClick={() => friendAction("revoke")} className="rounded-full px-3 py-1 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>Cancel request</button>
+              ) : friendStatus === "incoming" ? (
+                <button onClick={() => friendAction("accept")} className="btn-brand rounded-full px-3 py-1 text-xs">Accept request</button>
+              ) : (
+                <button onClick={() => friendAction("request")} className="btn-brand rounded-full px-3 py-1 text-xs">Add friend</button>
+              )
+            )}
           </div>
           <div className="font-mono text-xs" style={{ color: "var(--muted)" }}>@{profile.handle}</div>
           {editing ? (
