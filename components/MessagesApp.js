@@ -30,7 +30,7 @@ function VideoBubble({ id, note }) {
 const IconBtn = (props) => <button {...props} className="grid h-6 w-6 place-items-center rounded text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }} />;
 
 function MessageText({ body }) {
-  return String(body || "").split(/(https?:\/\/[^\s]+)/g).map((part, i) => /^https?:\/\//.test(part) ? <a key={i} href={part} className="underline" style={{ color: "inherit" }} target="_blank" rel="noreferrer">{part}</a> : part);
+  return String(body || "").split(/(https?:\/\/[^\s]+)/g).map((part, i) => /^https?:\/\//.test(part) ? <a key={i} href={part} className="break-all underline" style={{ color: "inherit" }} target="_blank" rel="noreferrer">{part}</a> : part);
 }
 
 export default function MessagesApp() {
@@ -167,7 +167,7 @@ export default function MessagesApp() {
         <span className="font-mono text-xs" style={{ color: "var(--muted)" }}>group cap {CAP}</span>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-[280px_1fr]">
+      <div className="grid min-w-0 gap-4 md:grid-cols-[280px_minmax(0,1fr)]">
         <div>
           <button onClick={() => setShowNew((v) => !v)} className="btn-brand mb-2 w-full rounded-lg py-2 text-sm">＋ New group</button>
           {showNew && (
@@ -187,7 +187,7 @@ export default function MessagesApp() {
           </div>
         </div>
 
-        <div className="card flex h-[540px] flex-col">
+        <div className="card flex h-[540px] min-w-0 flex-col">
           {!thread ? (
             <div className="grid flex-1 place-items-center text-sm" style={{ color: "var(--muted)" }}>Select a conversation</div>
           ) : (
@@ -214,7 +214,7 @@ export default function MessagesApp() {
               <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto p-4">
                 {visibleLines.map((l, i) => (
                   <div key={l.id || i} className={`group flex items-center gap-2 ${mine(l) ? "flex-row-reverse" : "flex-row"}`}>
-                    <div className={`flex max-w-[80%] flex-col ${mine(l) ? "items-end" : "items-start"}`}>
+                    <div className={`flex min-w-0 max-w-[80%] flex-col ${mine(l) ? "items-end" : "items-start"}`}>
                       {editingId === l.id ? (
                         <div className="w-64 max-w-full">
                           <input value={editText} onChange={(e) => setEditText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveEdit(l); if (e.key === "Escape") setEditingId(null); }} className="field" autoFocus />
@@ -225,7 +225,7 @@ export default function MessagesApp() {
                       ) : l.kind === "video" ? (
                         <div>{thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="mb-0.5 block text-[10px] font-bold" style={{ color: "var(--muted)" }}>{l.authorName}</Link>}<VideoBubble id={l.videoId} note={l.body} /></div>
                       ) : (
-                        <div className="rounded-2xl px-3.5 py-2 text-sm" style={{ background: mine(l) ? "var(--brand)" : "var(--panel-3)", color: mine(l) ? "var(--brand-ink)" : "var(--ink)" }}>
+                        <div className="break-words rounded-2xl px-3.5 py-2 text-sm" style={{ background: mine(l) ? "var(--brand)" : "var(--panel-3)", color: mine(l) ? "var(--brand-ink)" : "var(--ink)" }}>
                           {thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="block text-[10px] font-bold opacity-70">{l.authorName}</Link>}
                           <MessageText body={l.body} />{l.edited && <span className="ml-1 text-[10px] opacity-60">· edited</span>}
                         </div>

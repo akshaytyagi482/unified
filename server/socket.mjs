@@ -43,13 +43,35 @@ if (REDIS_URL) {
 }
 
 const presence = new Map(); // socketId -> { handle, name, watching, presence }
-const parties = new Map(); // partyId -> { anchor, isPlaying, members:Set }
+const parties = new Map(); // partyId -> { anchor, isPlaying, hostHandle, members: Map<socketId, user> }
 const viewers = new Map(); // slug -> Set(socketId)  (local viewer count fallback)
 
 async function liveCount(slug, delta) {
   if (redis) return Math.max(0, await redis.incrby(`count:live:${slug}`, delta));
   const set = viewers.get(slug) || new Set();
   return set.size;
+}
+
+function partyRoster(party) {
+  const unique = new Map();
+  for (const user of party.members.values()) if (user?.handle && !unique.has(user.handle)) unique.set(user.handle, user);
+  return Array.from(unique.values());
+}
+
+function broadcastParty(partyId, party) {
+  const members = partyRoster(party);
+  io.to(partyId).emit("party:members", members.length);
+  io.to(partyId).emit("party:roster", { hostHandle: party.hostHandle, members });
+}
+
+function removePartySocket(partyId, socketId) {
+  const party = parties.get(partyId);
+  if (!party) return;
+  party.members.delete(socketId);
+  const members = partyRoster(party);
+  if (!members.length) { parties.delete(partyId); return; }
+  if (!members.some((user) => user.handle === party.hostHandle)) party.hostHandle = members[0].handle;
+  broadcastParty(partyId, party);
 }
 
 io.on("connection", (socket) => {
@@ -73,19 +95,38 @@ io.on("connection", (socket) => {
 
   // ---------- Watch parties (shared anchor only; personal settings stay local) ----------
   socket.on("party:join", ({ partyId, user }) => {
+    const current = presence.get(socket.id);
+    const member = { handle: String(user?.handle || current?.handle || "").slice(0, 40), name: String(user?.name || current?.name || "Guest").slice(0, 60) };
+    if (!partyId || !member.handle) return;
     socket.join(partyId);
-    if (!parties.has(partyId)) parties.set(partyId, { anchor: 0, isPlaying: true, members: new Set() });
-    parties.get(partyId).members.add(socket.id);
-    io.to(partyId).emit("party:members", parties.get(partyId).members.size);
-    socket.emit("party:sync", { anchor: parties.get(partyId).anchor, isPlaying: parties.get(partyId).isPlaying });
+    if (!parties.has(partyId)) parties.set(partyId, { anchor: 0, isPlaying: true, hostHandle: member.handle, members: new Map() });
+    const party = parties.get(partyId);
+    party.members.set(socket.id, member);
+    broadcastParty(partyId, party);
+    socket.emit("party:sync", { anchor: party.anchor, isPlaying: party.isPlaying });
   });
   socket.on("party:leave", (partyId) => {
     socket.leave(partyId);
+    removePartySocket(partyId, socket.id);
+  });
+  socket.on("party:host", ({ partyId, handle }) => {
     const party = parties.get(partyId);
-    if (!party) return;
-    party.members.delete(socket.id);
-    io.to(partyId).emit("party:members", party.members.size);
-    if (party.members.size === 0) parties.delete(partyId);
+    const requester = party?.members.get(socket.id);
+    if (!party || requester?.handle !== party.hostHandle) return;
+    if (!partyRoster(party).some((member) => member.handle === handle)) return;
+    party.hostHandle = handle;
+    broadcastParty(partyId, party);
+  });
+  socket.on("party:kick", ({ partyId, handle }) => {
+    const party = parties.get(partyId);
+    const requester = party?.members.get(socket.id);
+    if (!party || requester?.handle !== party.hostHandle || handle === party.hostHandle) return;
+    for (const [memberSocketId, member] of party.members) {
+      if (member.handle !== handle) continue;
+      io.sockets.sockets.get(memberSocketId)?.leave(partyId);
+      removePartySocket(partyId, memberSocketId);
+    }
+    io.to("user:" + handle).emit("party:kicked", { partyId });
   });
   socket.on("party:anchor", ({ partyId, anchor, isPlaying }) => {
     const party = parties.get(partyId);
@@ -137,7 +178,9 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", async () => {
     presence.delete(socket.id);
-    for (const party of parties.values()) party.members.delete(socket.id);
+    for (const [partyId, party] of parties) {
+      if (party.members.has(socket.id)) removePartySocket(partyId, socket.id);
+    }
     for (const [slug, set] of viewers.entries()) {
       if (set.delete(socket.id)) {
         const count = await liveCount(slug, -1);

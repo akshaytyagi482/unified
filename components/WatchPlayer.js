@@ -60,6 +60,8 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [picker, setPicker] = useState(false);
   const [connected, setConnected] = useState(false);
   const [members, setMembers] = useState(1);
+  const [roster, setRoster] = useState([]);
+  const [hostHandle, setHostHandle] = useState("");
   const [pins, setPins] = useState(() => (video.timestampReactions || []).map((r, i) => ({ id: r._id || "pin" + i, t: r.t || 0, emoji: r.emoji || "📍", note: r.note || "", who: r.authorName || "friend" })));
   const [chat, setChat] = useState([]);
   const [draft, setDraft] = useState("");
@@ -76,7 +78,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   useEffect(() => { if (sharedParty) setPartyOpen(true); }, [sharedParty]);
   useEffect(() => {
     partyOpenRef.current = partyOpen;
-    if (!partyOpen) { setConnected(false); setMembers(1); setChat([]); }
+    if (!partyOpen) { setConnected(false); setMembers(1); setRoster([]); setHostHandle(""); setChat([]); }
   }, [partyOpen]);
   useEffect(() => {
     if (!me) return;
@@ -135,7 +137,6 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     setConnected(true);
     socket.emit("presence:hello", { handle: me?.handle || "you", name: myName });
     socket.emit("presence:watching", partyId);
-    socket.emit("party:join", { partyId, user: { name: myName } });
     socket.emit("video:join", partyId);
     socket.emit("chat:room", partyId);
 
@@ -150,6 +151,8 @@ export default function WatchPlayer({ video, initialParty = "" }) {
       setTimeout(() => { applyingRemote.current = false; }, 600);
     };
     const onMembers = (n) => setMembers(typeof n === "number" ? n : 1);
+    const onRoster = ({ hostHandle: host, members: rows }) => { setHostHandle(host || ""); setRoster(Array.isArray(rows) ? rows : []); setMembers(Array.isArray(rows) ? rows.length : 1); };
+    const onKicked = ({ partyId: kickedParty }) => { if (kickedParty === partyId) { setCopyNote("You were removed from this watch party."); setPartyOpen(false); } };
     const onChat = (line) => setChat((c) => (line?.id && c.some((x) => x.id === line.id) ? c : [...c, line]));
     const onReaction = ({ videoSlug, reaction }) => {
       if (videoSlug !== partyId) return;
@@ -158,9 +161,12 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     };
     socket.on("party:sync", onSync);
     socket.on("party:members", onMembers);
+    socket.on("party:roster", onRoster);
+    socket.on("party:kicked", onKicked);
     socket.on("chat:message", onChat);
     socket.on("reaction:new", onReaction);
-    return () => { socket.emit("party:leave", partyId); socket.emit("presence:watching", null); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); };
+    socket.emit("party:join", { partyId, user: { handle: me?.handle, name: myName } });
+    return () => { socket.emit("party:leave", partyId); socket.emit("presence:watching", null); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("party:roster", onRoster); socket.off("party:kicked", onKicked); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, partyId, me, partyOpen]);
 
@@ -210,6 +216,10 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     setInviteHandle("");
     await sendInvite(created.id);
   };
+  const leaveParty = () => setPartyOpen(false);
+  const assignHost = (handle) => socket?.emit("party:host", { partyId, handle });
+  const kickMember = (handle) => socket?.emit("party:kick", { partyId, handle });
+  const isHost = Boolean(me?.handle && me.handle === hostHandle);
 
   const pct = dur ? Math.min(100, (t / dur) * 100) : 0;
   const channelHref = video.channelId ? `/channel/${video.channelId}` : "#";
@@ -261,9 +271,13 @@ export default function WatchPlayer({ video, initialParty = "" }) {
 
       {partyOpen && <div className="space-y-4">
         <div className="card p-4">
-          <div className="flex items-center justify-between"><h2 className="font-display text-sm font-bold">Watch Party</h2><span className="font-mono text-[11px]" style={{ color: "var(--brand)" }}>{members}/{cap}</span></div>
+          <div className="flex items-center justify-between"><h2 className="font-display text-sm font-bold">Watch Party</h2><div className="flex items-center gap-2"><span className="font-mono text-[11px]" style={{ color: "var(--brand)" }}>{members}/{cap}</span><button onClick={leaveParty} className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>Leave</button></div></div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--panel-3)" }}><div className="h-full rounded-full" style={{ width: `${(members / cap) * 100}%`, background: "var(--brand)" }} /></div>
           <p className="mt-3 text-[11px]" style={{ color: "var(--muted)" }}>Everyone watches together. Play, pause and seek stay in sync.</p>
+          <div className="mt-3 space-y-1.5">
+            <div className="text-[11px] font-semibold" style={{ color: "var(--muted)" }}>People in this party</div>
+            {(roster.length ? roster : (me ? [{ handle: me.handle, name: myName }] : [])).map((member) => <div key={member.handle} className="flex items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: "var(--panel-3)" }}><span className="grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold" style={{ background: "var(--panel-2)", color: "var(--brand)" }}>{(member.name || member.handle || "?").charAt(0).toUpperCase()}</span><span className="min-w-0 flex-1 truncate text-[11px]">{member.name || member.handle}{member.handle === hostHandle && <span className="ml-1" style={{ color: "var(--brand)" }}>host</span>}</span>{isHost && member.handle !== me?.handle && <span className="flex gap-1"><button onClick={() => assignHost(member.handle)} className="text-[10px]" style={{ color: "var(--brand)" }}>Host</button><button onClick={() => kickMember(member.handle)} className="text-[10px]" style={{ color: "var(--coral)" }}>Kick</button></span>}</div>)}
+          </div>
           <button onClick={copyPartyLink} className="mt-3 w-full rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Invite friends</button>
           <div className="mt-2 flex gap-2"><input value={inviteHandle} onChange={(e) => setInviteHandle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendInviteToHandle()} placeholder="Invite by @handle" className="field min-w-0" /><button onClick={sendInviteToHandle} className="btn-brand rounded-lg px-3 text-xs">Send DM</button></div>
           {convos.length > 0 && <div className="mt-2 space-y-1">{convos.slice(0, 4).map((c) => <button key={c.id} onClick={() => sendInvite(c.id)} className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px]" style={{ background: "var(--panel-3)", color: "var(--ink)" }}>Send to {c.title}</button>)}</div>}
