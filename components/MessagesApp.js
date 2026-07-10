@@ -178,7 +178,7 @@ export default function MessagesApp() {
                 <div className="ml-auto flex items-center gap-2">
                   <span className="font-mono text-[10px]" style={{ color: socket ? "var(--brand)" : "var(--muted)" }}>{socket ? "● live" : "○ local"}</span>
                   {thread.kind === "group" && <button onClick={() => setInviteOpen((v) => !v)} className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>＋ Invite</button>}
-                  <button onClick={leaveConvo} title="Leave conversation" className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>Leave</button>
+                  <button onClick={leaveConvo} title={thread.kind === "dm" ? "Delete chat" : "Leave conversation"} className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>{thread.kind === "dm" ? "Delete chat" : "Leave"}</button>
                 </div>
               </div>
 

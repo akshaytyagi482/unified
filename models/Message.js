@@ -25,6 +25,9 @@ const MessageThreadSchema = new mongoose.Schema(
     title: String, // group name (unused for DMs)
     members: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     memberHandles: [String], // handle-based membership (no user lookup needed)
+    // A DM can be removed from one person's inbox without removing either
+    // participant from the conversation. A new message clears this list.
+    hiddenFor: [String],
     capacity: { type: Number, default: 30 },
     lines: [LineSchema],
   },

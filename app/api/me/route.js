@@ -68,6 +68,7 @@ export async function PATCH(req) {
           Club.updateMany({ "threads.authorHandle": old }, { $set: { "threads.$[t].authorHandle": nh } }, { arrayFilters: [{ "t.authorHandle": old }] }),
           Club.updateMany({ "fanArt.authorHandle": old }, { $set: { "fanArt.$[f].authorHandle": nh } }, { arrayFilters: [{ "f.authorHandle": old }] }),
           Message.updateMany({ memberHandles: old }, { $set: { "memberHandles.$[m]": nh } }, { arrayFilters: [{ m: old }] }),
+          Message.updateMany({ hiddenFor: old }, { $set: { "hiddenFor.$[h]": nh } }, { arrayFilters: [{ h: old }] }),
           Message.updateMany({ "lines.authorName": old }, { $set: { "lines.$[l].authorName": nh } }, { arrayFilters: [{ "l.authorName": old }] }),
         ]);
       } catch (e) { logger.error("handle cascade failed", { msg: e?.message }); }

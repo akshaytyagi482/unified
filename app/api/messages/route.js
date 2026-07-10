@@ -5,10 +5,15 @@ import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { runtimeThreads } from "@/lib/runtimeStore";
 
-const preview = (t) => {
+const titleFor = (t, viewerHandle) => {
+  if (t.kind !== "dm") return t.title;
+  return (t.memberHandles || []).find((handle) => handle !== viewerHandle) || t.title || "Direct message";
+};
+
+const preview = (t, viewerHandle) => {
   const last = t.lines?.[t.lines.length - 1];
   const text = !last ? "" : last.kind === "video" ? "📺 shared a video" : last.kind === "sticker" ? "🏷 sticker" : last.body;
-  return { id: t.id || String(t._id), kind: t.kind, title: t.title, memberHandles: t.memberHandles || [], members: (t.memberHandles || []).length, preview: text };
+  return { id: t.id || String(t._id), kind: t.kind, title: titleFor(t, viewerHandle), memberHandles: t.memberHandles || [], members: (t.memberHandles || []).length, preview: text };
 };
 
 export async function GET() {
@@ -17,11 +22,11 @@ export async function GET() {
   const conn = await connectDB();
   if (conn) {
     const T = (await import("@/models/Message")).default;
-    const rows = await T.find({ memberHandles: session.handle }).sort({ updatedAt: -1 }).lean();
-    return Response.json({ ok: true, conversations: rows.map(preview) });
+    const rows = await T.find({ memberHandles: session.handle, hiddenFor: { $ne: session.handle } }).sort({ updatedAt: -1 }).lean();
+    return Response.json({ ok: true, conversations: rows.map((thread) => preview(thread, session.handle)) });
   }
-  const mine = runtimeThreads.filter((t) => (t.memberHandles || []).includes(session.handle));
-  return Response.json({ ok: true, conversations: mine.map(preview) });
+  const mine = runtimeThreads.filter((t) => (t.memberHandles || []).includes(session.handle) && !(t.hiddenFor || []).includes(session.handle));
+  return Response.json({ ok: true, conversations: mine.map((thread) => preview(thread, session.handle)) });
 }
 
 // POST { kind:"group"|"dm", title?, toHandle? }
@@ -40,7 +45,7 @@ export async function POST(req) {
       const existing = await T.findOne({ kind: "dm", memberHandles: { $all: members, $size: 2 } });
       if (existing) return Response.json({ ok: true, id: String(existing._id) });
     }
-    const doc = await T.create({ kind, title, memberHandles: members, capacity: 30, lines: [] });
+    const doc = await T.create({ kind, title, memberHandles: members, hiddenFor: [], capacity: 30, lines: [] });
     return Response.json({ ok: true, id: String(doc._id) });
   }
   if (kind === "dm" && members.length === 2) {
@@ -48,6 +53,6 @@ export async function POST(req) {
     if (existing) return Response.json({ ok: true, id: existing.id });
   }
   const id = "t_" + Math.random().toString(36).slice(2, 8);
-  runtimeThreads.unshift({ id, kind, title, memberHandles: members, capacity: 30, lines: [] });
+  runtimeThreads.unshift({ id, kind, title, memberHandles: members, hiddenFor: [], capacity: 30, lines: [] });
   return Response.json({ ok: true, id });
 }

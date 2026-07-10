@@ -29,6 +29,11 @@ async function loadThread(id, session) {
   return { conn: false, doc: t };
 }
 
+function titleFor(t, viewerHandle) {
+  if (t.kind !== "dm") return t.title;
+  return (t.memberHandles || []).find((handle) => handle !== viewerHandle) || t.title || "Direct message";
+}
+
 export async function GET(_req, { params }) {
   const { id } = await params;
   const session = await getSession();
@@ -37,7 +42,7 @@ export async function GET(_req, { params }) {
   if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
   const t = r.doc;
   const lines = (t.lines || []).map((l) => ({ id: getLineId(l), authorName: l.authorName, body: l.body, kind: l.kind, videoId: l.videoId, sticker: l.sticker, edited: Boolean(l.edited), at: l.at }));
-  return Response.json({ ok: true, thread: { id: t.id || String(t._id), kind: t.kind, title: t.title, members: (t.memberHandles || []).length, capacity: t.capacity, lines } });
+  return Response.json({ ok: true, thread: { id: t.id || String(t._id), kind: t.kind, title: titleFor(t, session.handle), members: (t.memberHandles || []).length, capacity: t.capacity, lines } });
 }
 
 export async function POST(request, { params }) {
@@ -54,6 +59,7 @@ export async function POST(request, { params }) {
     if (!target) return Response.json({ ok: false, error: "Enter a handle." }, { status: 400 });
     const ri = await loadThread(id, session);
     if (ri.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
+    if (ri.doc.kind !== "group") return Response.json({ ok: false, error: "Only groups can invite members." }, { status: 400 });
     const cap = ri.doc.capacity || 30;
     if ((ri.doc.memberHandles || []).includes(target)) return Response.json({ ok: false, error: "Already a member." }, { status: 400 });
     if ((ri.doc.memberHandles || []).length >= cap) return Response.json({ ok: false, error: `This group is full (${cap}).` }, { status: 400 });
@@ -75,8 +81,15 @@ export async function POST(request, { params }) {
   }
   const r = await loadThread(id, session);
   if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
-  if (r.conn) { r.doc.lines.push({ id: lineId, authorName: line.authorName, body: line.body, kind: line.kind, videoId: line.videoId, sticker: line.sticker, at: new Date() }); await r.doc.save(); }
-  else r.doc.lines.push(line);
+  if (r.conn) {
+    r.doc.lines.push({ id: lineId, authorName: line.authorName, body: line.body, kind: line.kind, videoId: line.videoId, sticker: line.sticker, at: new Date() });
+    // Sending to a deleted DM makes it visible again for its participants.
+    if (r.doc.kind === "dm") r.doc.hiddenFor = [];
+    await r.doc.save();
+  } else {
+    r.doc.lines.push(line);
+    if (r.doc.kind === "dm") r.doc.hiddenFor = [];
+  }
   return Response.json({ ok: true, line });
 }
 
@@ -117,7 +130,15 @@ export async function DELETE(request, { params }) {
     return Response.json({ ok: true, deleted: b.lineId });
   }
 
-  // leave conversation
+  // Deleting a DM is per-viewer and must never remove a participant. A later
+  // message clears hiddenFor, which brings it back to the inbox.
+  if (r.doc.kind === "dm") {
+    if (!(r.doc.hiddenFor || []).includes(session.handle)) r.doc.hiddenFor = [...(r.doc.hiddenFor || []), session.handle];
+    if (r.conn) await r.doc.save();
+    return Response.json({ ok: true, deleted: true });
+  }
+
+  // Groups retain normal leave behavior.
   r.doc.memberHandles = (r.doc.memberHandles || []).filter((h) => h !== session.handle);
   if (r.conn) {
     if (r.doc.memberHandles.length === 0) await r.T.deleteOne({ _id: r.doc._id });
