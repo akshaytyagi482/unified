@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useMessageUnread } from "@/lib/useMessageUnread";
 
 const items = [
   { href: "/", label: "Home", icon: "M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
@@ -17,6 +18,7 @@ const items = [
 
 export default function Sidebar() {
   const path = usePathname();
+  const messageUnread = useMessageUnread(path.startsWith("/messages"));
   return (
     <aside className="sticky top-[57px] hidden h-[calc(100vh-57px)] w-56 shrink-0 overflow-y-auto px-3 py-5 lg:block">
       <nav className="space-y-1">
@@ -38,7 +40,7 @@ export default function Sidebar() {
                 strokeLinecap="round" strokeLinejoin="round">
                 <path d={it.icon} />
               </svg>
-              <span className={active ? "font-semibold" : ""}>{it.label}</span>
+              <span className={active ? "font-semibold" : ""}>{it.label}</span>{it.href === "/messages" && messageUnread && <span className="ml-auto h-2 w-2 rounded-full" style={{ background: "var(--coral)" }} aria-label="Unread messages" />}
             </Link>
           );
         })}

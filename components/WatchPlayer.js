@@ -68,6 +68,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [convos, setConvos] = useState([]);
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [copyNote, setCopyNote] = useState("");
+  const [inviteHandle, setInviteHandle] = useState("");
   const cap = 30;
   const myName = me?.name || me?.handle || "You";
 
@@ -159,7 +160,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     socket.on("party:members", onMembers);
     socket.on("chat:message", onChat);
     socket.on("reaction:new", onReaction);
-    return () => { socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); };
+    return () => { socket.emit("party:leave", partyId); socket.emit("presence:watching", null); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, partyId, me, partyOpen]);
 
@@ -197,8 +198,17 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const partyUrl = () => `${window.location.origin}/watch/${video.slug}?party=${encodeURIComponent(partyId)}`;
   const sendInvite = async (threadId) => {
     const d = await fetch("/api/messages/" + threadId, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ body: `Join my watch party: ${partyUrl()}` }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok && d.line && socket) socket.emit("dm:message", { thread: threadId, line: d.line, memberHandles: d.memberHandles || [] });
     setCopyNote(d.ok ? "Invite sent." : d.error || "Could not send invite.");
     setTimeout(() => setCopyNote(""), 2500);
+  };
+  const sendInviteToHandle = async () => {
+    const handle = inviteHandle.trim().toLowerCase().replace(/^@/, "");
+    if (!handle) return;
+    const created = await fetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ kind: "dm", toHandle: handle }) }).then((r) => r.json()).catch(() => ({}));
+    if (!created.ok) { setCopyNote(created.error || "Could not start a DM."); return; }
+    setInviteHandle("");
+    await sendInvite(created.id);
   };
 
   const pct = dur ? Math.min(100, (t / dur) * 100) : 0;
@@ -255,6 +265,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
           <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--panel-3)" }}><div className="h-full rounded-full" style={{ width: `${(members / cap) * 100}%`, background: "var(--brand)" }} /></div>
           <p className="mt-3 text-[11px]" style={{ color: "var(--muted)" }}>Everyone watches together. Play, pause and seek stay in sync.</p>
           <button onClick={copyPartyLink} className="mt-3 w-full rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Invite friends</button>
+          <div className="mt-2 flex gap-2"><input value={inviteHandle} onChange={(e) => setInviteHandle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendInviteToHandle()} placeholder="Invite by @handle" className="field min-w-0" /><button onClick={sendInviteToHandle} className="btn-brand rounded-lg px-3 text-xs">Send DM</button></div>
           {convos.length > 0 && <div className="mt-2 space-y-1">{convos.slice(0, 4).map((c) => <button key={c.id} onClick={() => sendInvite(c.id)} className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px]" style={{ background: "var(--panel-3)", color: "var(--ink)" }}>Send to {c.title}</button>)}</div>}
           {copyNote && <div className="mt-2 break-all text-[10px]" style={{ color: "var(--brand)" }}>{copyNote}</div>}
           <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : "local mode - run `npm run socket` for real sync"}</div>

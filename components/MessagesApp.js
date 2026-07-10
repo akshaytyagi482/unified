@@ -29,6 +29,10 @@ function VideoBubble({ id, note }) {
 
 const IconBtn = (props) => <button {...props} className="grid h-6 w-6 place-items-center rounded text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }} />;
 
+function MessageText({ body }) {
+  return String(body || "").split(/(https?:\/\/[^\s]+)/g).map((part, i) => /^https?:\/\//.test(part) ? <a key={i} href={part} className="underline" style={{ color: "inherit" }} target="_blank" rel="noreferrer">{part}</a> : part);
+}
+
 export default function MessagesApp() {
   const socket = useSocket();
   const [me, setMe] = useState(null);
@@ -223,7 +227,7 @@ export default function MessagesApp() {
                       ) : (
                         <div className="rounded-2xl px-3.5 py-2 text-sm" style={{ background: mine(l) ? "var(--brand)" : "var(--panel-3)", color: mine(l) ? "var(--brand-ink)" : "var(--ink)" }}>
                           {thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="block text-[10px] font-bold opacity-70">{l.authorName}</Link>}
-                          {l.body}{l.edited && <span className="ml-1 text-[10px] opacity-60">· edited</span>}
+                          <MessageText body={l.body} />{l.edited && <span className="ml-1 text-[10px] opacity-60">· edited</span>}
                         </div>
                       )}
                     </div>

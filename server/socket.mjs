@@ -55,7 +55,8 @@ async function liveCount(slug, delta) {
 io.on("connection", (socket) => {
   // ---------- Presence (online + what they're watching) ----------
   socket.on("presence:hello", (user) => {
-    presence.set(socket.id, { ...user, presence: "online" });
+    const previous = presence.get(socket.id);
+    presence.set(socket.id, { ...previous, ...user, presence: previous?.presence === "watching" ? "watching" : "online" });
     // Personal room for inbox updates, including DMs the viewer previously
     // removed from their visible conversation list.
     if (user?.handle) socket.join("user:" + user.handle);
@@ -64,8 +65,8 @@ io.on("connection", (socket) => {
   socket.on("presence:watching", (videoSlug) => {
     const p = presence.get(socket.id);
     if (p) {
-      p.presence = "watching";
-      p.watching = videoSlug;
+      p.presence = videoSlug ? "watching" : "online";
+      p.watching = videoSlug || null;
       io.emit("presence:update", Array.from(presence.values()));
     }
   });
@@ -77,6 +78,14 @@ io.on("connection", (socket) => {
     parties.get(partyId).members.add(socket.id);
     io.to(partyId).emit("party:members", parties.get(partyId).members.size);
     socket.emit("party:sync", { anchor: parties.get(partyId).anchor, isPlaying: parties.get(partyId).isPlaying });
+  });
+  socket.on("party:leave", (partyId) => {
+    socket.leave(partyId);
+    const party = parties.get(partyId);
+    if (!party) return;
+    party.members.delete(socket.id);
+    io.to(partyId).emit("party:members", party.members.size);
+    if (party.members.size === 0) parties.delete(partyId);
   });
   socket.on("party:anchor", ({ partyId, anchor, isPlaying }) => {
     const party = parties.get(partyId);
@@ -119,7 +128,7 @@ io.on("connection", (socket) => {
   socket.on("dm:join", (thread) => socket.join("dm:" + thread));
   socket.on("dm:message", ({ thread, line, memberHandles = [] }) => {
     io.to("dm:" + thread).emit("dm:message", { thread, line });
-    for (const handle of memberHandles) io.to("user:" + handle).emit("dm:inbox", { thread });
+    for (const handle of memberHandles) socket.to("user:" + handle).emit("dm:inbox", { thread });
   });
 
   // Legacy generic chat room (kept for compatibility)

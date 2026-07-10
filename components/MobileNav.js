@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useMessageUnread } from "@/lib/useMessageUnread";
 
 const items = [
   { href: "/", label: "Home" },
@@ -24,13 +25,14 @@ function Icon({ href, active }) {
 
 export default function MobileNav() {
   const path = usePathname();
+  const messageUnread = useMessageUnread(path.startsWith("/messages"));
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-50 grid grid-cols-6 lg:hidden" style={{ background: "color-mix(in srgb, var(--bg) 92%, transparent)", borderTop: "1px solid var(--line)", backdropFilter: "blur(10px)" }}>
       {items.map((it) => {
         const active = it.href === "/" ? path === "/" : path.startsWith(it.href);
         return (
           <Link key={it.href} href={it.href} className="flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium" style={{ color: active ? "var(--brand)" : "var(--muted)" }}>
-            <Icon href={it.href} active={active} />
+            <span className="relative"><Icon href={it.href} active={active} />{it.href === "/messages" && messageUnread && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full" style={{ background: "var(--coral)" }} aria-label="Unread messages" />}</span>
             {it.label}
           </Link>
         );
