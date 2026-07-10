@@ -78,13 +78,23 @@ export default function MessagesApp() {
     return () => socket.off("dm:message", onMsg);
   }, [socket, activeId]);
 
+  // A DM can be hidden locally from this inbox. When either participant sends
+  // a new message, the server clears that hidden state and signals this room
+  // so the conversation returns immediately without a page refresh.
+  useEffect(() => {
+    if (!socket) return;
+    const onInbox = () => loadConvos();
+    socket.on("dm:inbox", onInbox);
+    return () => socket.off("dm:inbox", onInbox);
+  }, [socket, loadConvos]);
+
   useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, [thread]);
 
   const appendLine = (line) => setThread((t) => (t && !t.lines?.some((l) => l.id === line.id) ? { ...t, lines: [...(t.lines || []), line] } : t));
 
   async function post(payload) {
     const d = await fetch("/api/messages/" + activeId, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(payload) }).then((r) => r.json()).catch(() => ({}));
-    if (d.ok && d.line) { appendLine(d.line); if (socket) socket.emit("dm:message", { thread: activeId, line: d.line }); }
+    if (d.ok && d.line) { appendLine(d.line); if (socket) socket.emit("dm:message", { thread: activeId, line: d.line, memberHandles: d.memberHandles || [] }); }
   }
   const send = () => { if (draft.trim()) { post({ body: draft.trim() }); setDraft(""); setEmoji(false); } };
   const sendSticker = (s) => post({ sticker: s });

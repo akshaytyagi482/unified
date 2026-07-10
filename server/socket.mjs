@@ -56,6 +56,9 @@ io.on("connection", (socket) => {
   // ---------- Presence (online + what they're watching) ----------
   socket.on("presence:hello", (user) => {
     presence.set(socket.id, { ...user, presence: "online" });
+    // Personal room for inbox updates, including DMs the viewer previously
+    // removed from their visible conversation list.
+    if (user?.handle) socket.join("user:" + user.handle);
     io.emit("presence:update", Array.from(presence.values()));
   });
   socket.on("presence:watching", (videoSlug) => {
@@ -114,7 +117,10 @@ io.on("connection", (socket) => {
 
   // ---------- DMs / group chats ----------
   socket.on("dm:join", (thread) => socket.join("dm:" + thread));
-  socket.on("dm:message", ({ thread, line }) => io.to("dm:" + thread).emit("dm:message", { thread, line }));
+  socket.on("dm:message", ({ thread, line, memberHandles = [] }) => {
+    io.to("dm:" + thread).emit("dm:message", { thread, line });
+    for (const handle of memberHandles) io.to("user:" + handle).emit("dm:inbox", { thread });
+  });
 
   // Legacy generic chat room (kept for compatibility)
   socket.on("chat:room", (room) => socket.join(room));

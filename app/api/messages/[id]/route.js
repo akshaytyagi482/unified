@@ -90,7 +90,7 @@ export async function POST(request, { params }) {
     r.doc.lines.push(line);
     if (r.doc.kind === "dm") r.doc.hiddenFor = [];
   }
-  return Response.json({ ok: true, line });
+  return Response.json({ ok: true, line, memberHandles: r.doc.memberHandles || [] });
 }
 
 // PATCH { lineId, body } — edit your own text message.
