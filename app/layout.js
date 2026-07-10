@@ -5,6 +5,7 @@ import Nav from "@/components/Nav";
 import Sidebar from "@/components/Sidebar";
 import FriendsRail from "@/components/FriendsRail";
 import MobileNav from "@/components/MobileNav";
+import PresenceAnnouncer from "@/components/Presenceannouncer";
 
 // Self-hosted via next/font — no layout shift, no render-blocking CDN request.
 const display = Bricolage_Grotesque({
@@ -79,6 +80,7 @@ export default function RootLayout({ children }) {
       <body>
         <ThemeProvider>
           <div className="min-h-screen">
+            <PresenceAnnouncer />
             <Nav />
             <div className="mx-auto flex max-w-[1600px] gap-0">
               <Sidebar />
