@@ -96,6 +96,12 @@ export default function ProfileView({ user, achievements }) {
     else setNote("");
     await loadFriendStatus();
   }
+  async function messageFriend() {
+    if (!me) { window.location.href = "/login"; return; }
+    const d = await fetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ kind: "dm", toHandle: profile.handle }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok && d.id) window.location.href = "/messages?c=" + d.id;
+    else setNote(d.error || "Could not open chat.");
+  }
 
   return (
     <div className="space-y-6">
@@ -110,6 +116,7 @@ export default function ProfileView({ user, achievements }) {
             <h1 className="font-display text-2xl font-extrabold">{profile.name}</h1>
             {(isVip || user.isVip) && <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ background: "var(--amber)", color: "#1a1204" }}>VIP</span>}
             {isMe && !editing && <button onClick={() => { setForm({ name: profile.name || "", bio: profile.bio || "", avatar: profile.avatar || "", handle: profile.handle || "" }); setEditing(true); }} className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Edit profile</button>}
+            {!isMe && <button onClick={messageFriend} className="rounded-full px-3 py-1 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Message</button>}
             {!isMe && (
               friendStatus === "friends" ? (
                 <button onClick={() => friendAction("remove")} className="rounded-full px-3 py-1 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>Remove friend</button>

@@ -36,8 +36,16 @@ export async function POST(req) {
   const conn = await connectDB();
   if (conn) {
     const T = (await import("@/models/Message")).default;
+    if (kind === "dm" && members.length === 2) {
+      const existing = await T.findOne({ kind: "dm", memberHandles: { $all: members, $size: 2 } });
+      if (existing) return Response.json({ ok: true, id: String(existing._id) });
+    }
     const doc = await T.create({ kind, title, memberHandles: members, capacity: 30, lines: [] });
     return Response.json({ ok: true, id: String(doc._id) });
+  }
+  if (kind === "dm" && members.length === 2) {
+    const existing = runtimeThreads.find((t) => t.kind === "dm" && t.memberHandles.length === 2 && members.every((m) => t.memberHandles.includes(m)));
+    if (existing) return Response.json({ ok: true, id: existing.id });
   }
   const id = "t_" + Math.random().toString(36).slice(2, 8);
   runtimeThreads.unshift({ id, kind, title, memberHandles: members, capacity: 30, lines: [] });

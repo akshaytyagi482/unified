@@ -57,7 +57,10 @@ export default function MessagesApp() {
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((x) => setMe(x?.user || null)); }, []);
   useEffect(() => { fetch("/api/block", { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setBlocked(d.blocked || []); }).catch(() => {}); }, []);
-  useEffect(() => { loadConvos(true); }, [loadConvos]);
+  useEffect(() => {
+    const c = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("c") : null;
+    loadConvos(!c).then(() => { if (c) setActiveId(c); });
+  }, [loadConvos]);
 
   useEffect(() => {
     if (!activeId) return;
