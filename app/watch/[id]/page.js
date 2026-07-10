@@ -35,6 +35,7 @@ export default async function WatchPage({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
   const party = typeof sp?.party === "string" ? sp.party : "";
+  const embed = sp?.embed === "1";
   const [video, all] = await Promise.all([getVideoBySlug(id), getVideos()]);
   if (!video) notFound();
 
@@ -56,6 +57,8 @@ export default async function WatchPage({ params, searchParams }) {
       userInteractionCount: video.views || 0,
     },
   };
+
+  if (embed) return <WatchPlayer video={video} initialParty={party} />;
 
   return (
     <div className="space-y-8">

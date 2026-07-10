@@ -6,6 +6,7 @@ import Sidebar from "@/components/Sidebar";
 import FriendsRail from "@/components/FriendsRail";
 import MobileNav from "@/components/MobileNav";
 import PresenceAnnouncer from "@/components/PresenceAnnouncer";
+import PartyDock from "@/components/PartyDock";
 
 // Self-hosted via next/font — no layout shift, no render-blocking CDN request.
 const display = Bricolage_Grotesque({
@@ -99,6 +100,7 @@ export default function RootLayout({ children }) {
               <FriendsRail />
             </div>
             <MobileNav />
+            <PartyDock />
           </div>
         </ThemeProvider>
       </body>

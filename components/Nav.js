@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useSocket } from "@/lib/useSocket";
 
 function Logo() {
   return (
@@ -21,6 +22,7 @@ function Logo() {
 
 export default function Nav() {
   const router = useRouter();
+  const socket = useSocket();
   const [me, setMe] = useState(undefined);
   const [q, setQ] = useState("");
   const [notifs, setNotifs] = useState({ items: [], unread: 0 });
@@ -40,6 +42,13 @@ export default function Nav() {
     const id = setInterval(loadNotifs, 30000);
     return () => clearInterval(id);
   }, [me]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const refresh = () => setTimeout(loadNotifs, 150);
+    socket.on("party:kicked", refresh);
+    return () => socket.off("party:kicked", refresh);
+  }, [socket]);
 
   useEffect(() => {
     const onDoc = (e) => { if (bellRef.current && !bellRef.current.contains(e.target)) setOpen(false); };

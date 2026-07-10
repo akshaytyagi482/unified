@@ -126,7 +126,7 @@ io.on("connection", (socket) => {
       io.sockets.sockets.get(memberSocketId)?.leave(partyId);
       removePartySocket(partyId, memberSocketId);
     }
-    io.to("user:" + handle).emit("party:kicked", { partyId });
+    io.to("user:" + handle).emit("party:kicked", { partyId, by: requester.handle });
   });
   socket.on("party:anchor", ({ partyId, anchor, isPlaying }) => {
     const party = parties.get(partyId);

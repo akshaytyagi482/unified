@@ -147,5 +147,15 @@ body {
 }
 .field::placeholder { color: var(--muted-2); }
 
+/* Long URLs must never widen a chat bubble or the mobile page. */
+.message-link, .message-bubble { overflow-wrap: anywhere; word-break: break-word; }
+
+/* The persistent party dock embeds only the player, never the surrounding app chrome. */
+body[data-party-embed="true"] header,
+body[data-party-embed="true"] aside,
+body[data-party-embed="true"] footer,
+body[data-party-embed="true"] > nav { display: none !important; }
+body[data-party-embed="true"] main { padding: 0 !important; }
+
 /* Respect iOS safe area for the mobile bottom nav. */
 .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 0.25rem); }

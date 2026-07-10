@@ -75,6 +75,11 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const myName = me?.name || me?.handle || "You";
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
+  useEffect(() => {
+    if (window.self === window.top) return;
+    document.body.dataset.partyEmbed = "true";
+    return () => { delete document.body.dataset.partyEmbed; };
+  }, []);
   useEffect(() => { if (sharedParty) setPartyOpen(true); }, [sharedParty]);
   useEffect(() => {
     partyOpenRef.current = partyOpen;
@@ -152,7 +157,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     };
     const onMembers = (n) => setMembers(typeof n === "number" ? n : 1);
     const onRoster = ({ hostHandle: host, members: rows }) => { setHostHandle(host || ""); setRoster(Array.isArray(rows) ? rows : []); setMembers(Array.isArray(rows) ? rows.length : 1); };
-    const onKicked = ({ partyId: kickedParty }) => { if (kickedParty === partyId) { setCopyNote("You were removed from this watch party."); setPartyOpen(false); } };
+    const onKicked = ({ partyId: kickedParty, by }) => { if (kickedParty === partyId) { fetch("/api/party/kicked", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ by, partyUrl: window.location.href }) }).catch(() => {}); setCopyNote("You were removed from this watch party."); setPartyOpen(false); } };
     const onChat = (line) => setChat((c) => (line?.id && c.some((x) => x.id === line.id) ? c : [...c, line]));
     const onReaction = ({ videoSlug, reaction }) => {
       if (videoSlug !== partyId) return;

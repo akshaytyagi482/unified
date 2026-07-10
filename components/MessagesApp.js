@@ -29,8 +29,13 @@ function VideoBubble({ id, note }) {
 
 const IconBtn = (props) => <button {...props} className="grid h-6 w-6 place-items-center rounded text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }} />;
 
-function MessageText({ body }) {
-  return String(body || "").split(/(https?:\/\/[^\s]+)/g).map((part, i) => /^https?:\/\//.test(part) ? <a key={i} href={part} className="break-all underline" style={{ color: "inherit" }} target="_blank" rel="noreferrer">{part}</a> : part);
+function MessageText({ body, onJoinParty }) {
+  return String(body || "").split(/(https?:\/\/[^\s]+)/g).map((part, i) => {
+    const isUrl = /^https?:\/\//.test(part);
+    const isParty = isUrl && /\/watch\/[^/?]+\?[^\s]*party=/.test(part);
+    if (!isUrl) return part;
+    return <span key={i} className="message-link"><a href={part} className="break-all underline" style={{ color: "inherit" }} target="_blank" rel="noreferrer">{part}</a>{isParty && <button onClick={() => onJoinParty?.(part)} className="ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand-ink)", color: "var(--brand)" }}>Join party</button>}</span>;
+  });
 }
 
 export default function MessagesApp() {
@@ -52,6 +57,7 @@ export default function MessagesApp() {
   const scrollRef = useRef(null);
 
   const say = (m) => { setFlash(m); setTimeout(() => setFlash(""), 2500); };
+  const joinParty = (url) => window.dispatchEvent(new CustomEvent("youtoo:join-party", { detail: { url } }));
 
   const loadConvos = useCallback(async (selectFirst = false) => {
     const d = await fetch("/api/messages", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
@@ -225,9 +231,9 @@ export default function MessagesApp() {
                       ) : l.kind === "video" ? (
                         <div>{thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="mb-0.5 block text-[10px] font-bold" style={{ color: "var(--muted)" }}>{l.authorName}</Link>}<VideoBubble id={l.videoId} note={l.body} /></div>
                       ) : (
-                        <div className="break-words rounded-2xl px-3.5 py-2 text-sm" style={{ background: mine(l) ? "var(--brand)" : "var(--panel-3)", color: mine(l) ? "var(--brand-ink)" : "var(--ink)" }}>
+                        <div className="message-bubble min-w-0 break-words rounded-2xl px-3.5 py-2 text-sm" style={{ background: mine(l) ? "var(--brand)" : "var(--panel-3)", color: mine(l) ? "var(--brand-ink)" : "var(--ink)" }}>
                           {thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="block text-[10px] font-bold opacity-70">{l.authorName}</Link>}
-                          <MessageText body={l.body} />{l.edited && <span className="ml-1 text-[10px] opacity-60">· edited</span>}
+                          <MessageText body={l.body} onJoinParty={joinParty} />{l.edited && <span className="ml-1 text-[10px] opacity-60">· edited</span>}
                         </div>
                       )}
                     </div>
