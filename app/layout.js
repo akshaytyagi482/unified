@@ -5,7 +5,7 @@ import Nav from "@/components/Nav";
 import Sidebar from "@/components/Sidebar";
 import FriendsRail from "@/components/FriendsRail";
 import MobileNav from "@/components/MobileNav";
-import PresenceAnnouncer from "@/components/Presenceannouncer";
+import PresenceAnnouncer from "@/components/PresenceAnnouncer";
 
 // Self-hosted via next/font — no layout shift, no render-blocking CDN request.
 const display = Bricolage_Grotesque({
