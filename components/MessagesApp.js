@@ -71,12 +71,18 @@ export default function MessagesApp() {
   useEffect(() => {
     if (!socket) return;
     const onMsg = ({ thread: tid, line }) => {
-      if (tid !== activeId) return;
+      // A deleted conversation may still be joined by this open tab. Refresh
+      // the inbox for its next message so it reappears immediately instead of
+      // waiting for a page reload. The dm:inbox event below covers other tabs.
+      if (tid !== activeId) {
+        loadConvos();
+        return;
+      }
       setThread((t) => (!t || t.lines?.some((l) => l.id === line.id) ? t : { ...t, lines: [...(t.lines || []), line] }));
     };
     socket.on("dm:message", onMsg);
     return () => socket.off("dm:message", onMsg);
-  }, [socket, activeId]);
+  }, [socket, activeId, loadConvos]);
 
   // A DM can be hidden locally from this inbox. When either participant sends
   // a new message, the server clears that hidden state and signals this room
