@@ -19,12 +19,17 @@ import { Server } from "socket.io";
 const PORT = process.env.PORT || process.env.SOCKET_PORT || 4000;
 const REDIS_URL = process.env.REDIS_URL;
 
+// Comma-separated allow-list (e.g. "https://youtoo.example"). "*" stays the
+// dev default so local setups keep working with zero config.
+const ORIGINS = (process.env.SOCKET_CORS_ORIGIN || "*").split(",").map((s) => s.trim()).filter(Boolean);
+const corsOrigin = ORIGINS.includes("*") ? "*" : ORIGINS;
+
 const app = express();
-app.use(cors());
+app.use(cors({ origin: corsOrigin }));
 app.get("/health", (_req, res) => res.json({ ok: true, service: "youtoo-realtime", redis: Boolean(REDIS_URL) }));
 
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "*" } });
+const io = new Server(server, { cors: { origin: corsOrigin } });
 
 // ---- Optional Redis adapter (horizontal scale) + shared counters ----
 let redis = null;
@@ -50,6 +55,39 @@ async function liveCount(slug, delta) {
   if (redis) return Math.max(0, await redis.incrby(`count:live:${slug}`, delta));
   const set = viewers.get(slug) || new Set();
   return set.size;
+}
+
+// ---- Redis mirrors (same key/payload formats lib/redis.js reads) ----
+// presence:<handle> lets the Next.js API annotate friend lists with live
+// status; party:<id> lets parties survive a socket-server restart.
+async function mirrorPresence(user) {
+  if (!redis || !user?.handle) return;
+  try {
+    await redis.set(
+      `presence:${user.handle}`,
+      JSON.stringify({ handle: user.handle, name: user.name || user.handle, presence: user.presence || "online", watching: user.watching || null, ts: Date.now() }),
+      "EX", 45
+    );
+  } catch {}
+}
+async function clearPresence(handle) {
+  if (!redis || !handle) return;
+  // Another tab may still be connected under the same handle.
+  for (const p of presence.values()) if (p?.handle === handle) return;
+  try { await redis.del(`presence:${handle}`); } catch {}
+}
+async function savePartyState(partyId, party) {
+  if (!redis) return;
+  try {
+    await redis.set(`party:${partyId}`, JSON.stringify({ anchor: party.anchor, isPlaying: party.isPlaying, hostHandle: party.hostHandle, updatedAt: Date.now() }), "EX", 60 * 60 * 6);
+  } catch {}
+}
+async function restorePartyState(partyId) {
+  if (!redis) return null;
+  try {
+    const v = await redis.get(`party:${partyId}`);
+    return v ? JSON.parse(v) : null;
+  } catch { return null; }
 }
 
 function partyRoster(party) {
@@ -82,6 +120,7 @@ io.on("connection", (socket) => {
     // Personal room for inbox updates, including DMs the viewer previously
     // removed from their visible conversation list.
     if (user?.handle) socket.join("user:" + user.handle);
+    mirrorPresence(presence.get(socket.id));
     io.emit("presence:update", Array.from(presence.values()));
   });
   socket.on("presence:watching", (videoSlug) => {
@@ -89,20 +128,25 @@ io.on("connection", (socket) => {
     if (p) {
       p.presence = videoSlug ? "watching" : "online";
       p.watching = videoSlug || null;
+      mirrorPresence(p);
       io.emit("presence:update", Array.from(presence.values()));
     }
   });
 
   // ---------- Watch parties (shared anchor only; personal settings stay local) ----------
-  socket.on("party:join", ({ partyId, user }) => {
+  socket.on("party:join", async ({ partyId, user }) => {
     const current = presence.get(socket.id);
     const member = { handle: String(user?.handle || current?.handle || "").slice(0, 40), name: String(user?.name || current?.name || "Guest").slice(0, 60) };
     if (!partyId || !member.handle) return;
     socket.join(partyId);
-    if (!parties.has(partyId)) parties.set(partyId, { anchor: 0, isPlaying: true, hostHandle: member.handle, members: new Map() });
+    if (!parties.has(partyId)) {
+      const saved = await restorePartyState(partyId);
+      parties.set(partyId, { anchor: saved?.anchor || 0, isPlaying: saved?.isPlaying ?? true, hostHandle: member.handle, members: new Map() });
+    }
     const party = parties.get(partyId);
     party.members.set(socket.id, member);
     broadcastParty(partyId, party);
+    savePartyState(partyId, party);
     socket.emit("party:sync", { anchor: party.anchor, isPlaying: party.isPlaying });
   });
   socket.on("party:leave", (partyId) => {
@@ -116,6 +160,7 @@ io.on("connection", (socket) => {
     if (!partyRoster(party).some((member) => member.handle === handle)) return;
     party.hostHandle = handle;
     broadcastParty(partyId, party);
+    savePartyState(partyId, party);
   });
   socket.on("party:kick", ({ partyId, handle }) => {
     const party = parties.get(partyId);
@@ -134,6 +179,7 @@ io.on("connection", (socket) => {
     party.anchor = anchor;
     party.isPlaying = isPlaying;
     socket.to(partyId).emit("party:sync", { anchor, isPlaying });
+    savePartyState(partyId, party);
   });
 
   // ---------- Timestamp reactions ----------
@@ -177,7 +223,9 @@ io.on("connection", (socket) => {
   socket.on("chat:message", ({ room, line }) => io.to(room).emit("chat:message", line));
 
   socket.on("disconnect", async () => {
+    const gone = presence.get(socket.id);
     presence.delete(socket.id);
+    if (gone?.handle) clearPresence(gone.handle);
     for (const [partyId, party] of parties) {
       if (party.members.has(socket.id)) removePartySocket(partyId, socket.id);
     }

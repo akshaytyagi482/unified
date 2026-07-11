@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import { connectDB } from "@/lib/mongodb";
 import { getSession } from "@/lib/auth";
 import { listPresence } from "@/lib/redis";
+import { isBlockedBetween } from "@/lib/blocks";
 import { createNotification } from "@/lib/notify";
 import { runtimeFriendships, runtimeUsers } from "@/lib/runtimeStore";
 
@@ -89,6 +90,9 @@ export async function POST(req) {
   const { action, handle } = await req.json().catch(() => ({}));
   const target = clean(handle);
   if (!target || target === session.handle) return Response.json({ ok: false, error: "Choose another user." }, { status: 400 });
+  if (action === "request" && (await isBlockedBetween(session.handle, target))) {
+    return Response.json({ ok: false, error: "You can't add this user." }, { status: 403 });
+  }
 
   const ctx = await dbContext();
   if (!ctx) {

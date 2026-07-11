@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
+import { isBlockedBetween } from "@/lib/blocks";
 import { runtimeThreads } from "@/lib/runtimeStore";
 
 const titleFor = (t, viewerHandle) => {
@@ -37,6 +38,9 @@ export async function POST(req) {
   const kind = b.kind === "dm" ? "dm" : "group";
   const title = kind === "dm" ? String(b.toHandle || "").slice(0, 40) : String(b.title || "New group").slice(0, 60);
   const members = kind === "dm" ? [session.handle, String(b.toHandle || "").toLowerCase()].filter(Boolean) : [session.handle];
+  if (kind === "dm" && members.length === 2 && (await isBlockedBetween(members[0], members[1]))) {
+    return Response.json({ ok: false, error: "You can't message this user." }, { status: 403 });
+  }
 
   const conn = await connectDB();
   if (conn) {
