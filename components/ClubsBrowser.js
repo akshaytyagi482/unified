@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import VoiceChannel from "@/components/VoiceChannel";
 import ClubChat from "@/components/ClubChat";
+import ConfirmButton from "@/components/ConfirmButton";
 
 const im = (id, w = 640) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 
@@ -66,7 +67,6 @@ export default function ClubsBrowser({ clubs: initial }) {
 
   async function deleteClub() {
     if (!requireAuth()) return;
-    if (typeof window !== "undefined" && !window.confirm("Delete this club permanently? This can't be undone.")) return;
     const d = await fetch("/api/clubs/" + club.slug, { method: "DELETE", credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
     if (d.ok) { setActiveSlug(null); setClub(null); await refreshList(); } else setErr(d.error || "Could not delete.");
   }
@@ -124,7 +124,7 @@ export default function ClubsBrowser({ clubs: initial }) {
                 </div>
                 <div className="flex flex-col items-end gap-1.5">
                   <button onClick={toggleJoin} className="rounded-xl px-5 py-2.5 text-sm font-bold" style={{ background: joined ? "transparent" : "var(--brand)", color: joined ? "var(--brand)" : "var(--brand-ink)", border: joined ? "1px solid var(--line-2)" : "none" }}>{joined ? "Joined ✓" : "Join club"}</button>
-                  {isOwner && <button onClick={deleteClub} className="text-[11px]" style={{ color: "var(--coral)" }}>Delete club</button>}
+                  {isOwner && <ConfirmButton onConfirm={deleteClub} confirmLabel="Delete permanently?" className="rounded-full px-2 py-0.5 text-[11px]" style={{ color: "var(--coral)" }}>Delete club</ConfirmButton>}
                 </div>
               </div>
             </div>

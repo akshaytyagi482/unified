@@ -33,12 +33,23 @@ export async function POST(req) {
     categoryKey = categoryByKey(typeof b.category === "string" ? b.category : "")?.key || null;
   }
 
+  // Watch history entry — the player sends video details on its first
+  // heartbeat per video, so history records real watching, not page loads.
+  const hist = b.video && typeof b.video === "object" && b.video.slug
+    ? { slug: String(b.video.slug).slice(0, 120), title: String(b.video.title || "").slice(0, 200), thumbnail: String(b.video.thumbnail || "").slice(0, 500), at: new Date() }
+    : null;
+
   const conn = await connectDB();
   if (conn) {
     const User = (await import("@/models/User")).default;
     const update = { $inc: inc };
     if (categoryKey) update.$addToSet = { categoriesWatched: categoryKey };
     await User.updateOne({ handle: session.handle }, update);
+    if (hist) {
+      // Move-to-front, capped at 50 ($pull and $push can't share one update).
+      await User.updateOne({ handle: session.handle }, { $pull: { history: { slug: hist.slug } } });
+      await User.updateOne({ handle: session.handle }, { $push: { history: { $each: [hist], $position: 0, $slice: 50 } } });
+    }
   } else {
     const u = runtimeUsers.find((x) => x.handle === session.handle);
     if (u) {
@@ -47,6 +58,7 @@ export async function POST(req) {
       u.partiesHosted = (u.partiesHosted || 0) + (inc.partiesHosted || 0);
       u.partiesJoined = (u.partiesJoined || 0) + (inc.partiesJoined || 0);
       if (categoryKey) u.categoriesWatched = [...new Set([...(u.categoriesWatched || []), categoryKey])];
+      if (hist) u.history = [hist, ...(u.history || []).filter((h) => h.slug !== hist.slug)].slice(0, 50);
     }
   }
   return Response.json({ ok: true });
