@@ -1,5 +1,6 @@
 import "./globals.css";
 import { Bricolage_Grotesque, Inter, Space_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import Nav from "@/components/Nav";
 import Sidebar from "@/components/Sidebar";
@@ -45,6 +46,8 @@ export const metadata = {
   ],
   applicationName: "YouToo",
   authors: [{ name: "YouToo" }],
+  // og/twitter images come from app/opengraph-image.js (PNG — crawlers
+  // don't render SVG share images).
   openGraph: {
     type: "website",
     siteName: "YouToo",
@@ -52,14 +55,13 @@ export const metadata = {
     description:
       "A social reimagining of video streaming. Presence, watch parties, clubs, bounties and timestamp reactions.",
     url: SITE_URL,
-    images: [{ url: "/og.svg", width: 1200, height: 630, alt: "YouToo" }],
+    locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
     title: "YouToo — watch together",
     description:
       "Presence, watch parties, clubs and bounties. Watching, together.",
-    images: ["/og.svg"],
   },
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
@@ -72,6 +74,33 @@ export const viewport = {
   initialScale: 1,
 };
 
+// Site-level structured data: WebSite (with a SearchAction so Google can show
+// a sitelinks search box) + Organization (name/logo for the knowledge panel).
+const siteJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: "YouToo",
+      alternateName: "YouToo — watch together",
+      url: SITE_URL,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/search?q={search_term_string}` },
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#org`,
+      name: "YouToo",
+      url: SITE_URL,
+      logo: { "@type": "ImageObject", url: `${SITE_URL}/icon.svg` },
+    },
+  ],
+};
+
 export default function RootLayout({ children }) {
   return (
     <html
@@ -79,6 +108,10 @@ export default function RootLayout({ children }) {
       className={`${display.variable} ${ui.variable} ${mono.variable}`}
     >
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
+        />
         <ThemeProvider>
           <div className="min-h-screen">
             <PresenceAnnouncer />
@@ -103,6 +136,7 @@ export default function RootLayout({ children }) {
             <PartyDock />
           </div>
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   );
