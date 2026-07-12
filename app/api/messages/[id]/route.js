@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
-import { isBlockedBetween } from "@/lib/blocks";
+import { isBlockedBetween, isBanned } from "@/lib/blocks";
 import { createNotification } from "@/lib/notify";
 import { runtimeNotifications, runtimeThreads } from "@/lib/runtimeStore";
 import { parseYouTubeId } from "@/lib/youtube";
@@ -69,6 +69,7 @@ export async function POST(request, { params }) {
   const { id } = await params;
   const session = await getSession();
   if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
+  if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const rl = await rateLimit(`msg:${session.handle}`, 60, 60);
   if (!rl.allowed) return Response.json({ ok: false, error: "Slow down a moment." }, { status: 429 });
   const b = await request.json().catch(() => ({}));

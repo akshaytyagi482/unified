@@ -6,6 +6,7 @@ import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
 import { createNotification } from "@/lib/notify";
 import { commentsFor } from "@/lib/runtimeStore";
+import { isBanned } from "@/lib/blocks";
 
 /** Video comments — threaded one level, with toggleable likes. */
 
@@ -47,6 +48,7 @@ export async function GET(req) {
 export async function POST(req) {
   const session = await getSession();
   if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
+  if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const rl = await rateLimit(`comment:${session.handle}`, 20, 60);
   if (!rl.allowed) return Response.json({ ok: false, error: "Slow down a moment." }, { status: 429 });
 

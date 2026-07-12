@@ -7,6 +7,7 @@ import { getBounties } from "@/lib/data";
 import { getSession } from "@/lib/auth";
 import { rateLimit } from "@/lib/redis";
 import { runtimeBounties } from "@/lib/runtimeStore";
+import { isBanned } from "@/lib/blocks";
 
 const ser = (d) => JSON.parse(JSON.stringify(d));
 
@@ -20,6 +21,7 @@ export async function GET() {
 export async function POST(request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ ok: false, error: "Please sign in to post a bounty." }, { status: 401 });
+  if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const rl = await rateLimit(`bounty:${session.handle}`, 10, 300);
   if (!rl.allowed) return NextResponse.json({ ok: false, error: "Slow down a moment." }, { status: 429 });
 

@@ -7,6 +7,7 @@ import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
 import { runtimeClubs, clubState } from "@/lib/runtimeStore";
+import { isBanned } from "@/lib/blocks";
 
 const slugify = (s) =>
   String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "club";
@@ -23,6 +24,7 @@ export async function GET(request) {
 export async function POST(request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ ok: false, error: "Please sign in to create a club." }, { status: 401 });
+  if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const rl = await rateLimit(`club:create:${session.handle}`, 5, 600);
   if (!rl.allowed) return NextResponse.json({ ok: false, error: "Too many clubs too fast — try later." }, { status: 429 });
 
