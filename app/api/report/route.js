@@ -7,7 +7,7 @@ import { rateLimit } from "@/lib/redis";
 import { runtimeReports } from "@/lib/runtimeStore";
 import { sendFeedbackMail } from "@/lib/mail";
 
-const TYPES = ["message", "thread", "fanart", "video", "user", "bounty"];
+const TYPES = ["message", "thread", "fanart", "video", "user", "bounty", "comment"];
 
 export async function POST(req) {
   const session = await getSession();

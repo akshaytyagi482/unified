@@ -11,6 +11,8 @@ const CommentSchema = new mongoose.Schema(
     body: { type: String, required: true },
     parent: { type: mongoose.Schema.Types.ObjectId, ref: "Comment" },
     likeCount: { type: Number, default: 0 },
+    likedBy: [String], // handles, so likes are toggleable
+    edited: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

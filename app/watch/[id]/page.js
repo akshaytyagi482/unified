@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import WatchPlayer from "@/components/WatchPlayer";
 import VideoCard from "@/components/VideoCard";
-import { getVideoBySlug, getVideos } from "@/lib/data";
+import Comments from "@/components/Comments";
+import { bumpViews, getVideoBySlug, getVideos } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ export default async function WatchPage({ params, searchParams }) {
   const embed = sp?.embed === "1";
   const [video, all] = await Promise.all([getVideoBySlug(id), getVideos()]);
   if (!video) notFound();
+  if (!embed) bumpViews(id).catch(() => {});
 
   const upNext = all.filter((v) => v.slug !== video.slug).slice(0, 4);
 
@@ -67,6 +69,8 @@ export default async function WatchPage({ params, searchParams }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <WatchPlayer video={video} initialParty={party} />
+
+      <Comments slug={video.slug} />
 
       <section>
         <h2 className="mb-3 font-display text-lg font-bold">Up next</h2>
