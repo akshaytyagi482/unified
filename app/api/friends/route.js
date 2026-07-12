@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 import { connectDB } from "@/lib/mongodb";
 import { getSession } from "@/lib/auth";
 import { listPresence } from "@/lib/redis";
-import { isBlockedBetween } from "@/lib/blocks";
+import { isBlockedBetween, isBanned } from "@/lib/blocks";
 import { createNotification } from "@/lib/notify";
 import { runtimeFriendships, runtimeUsers } from "@/lib/runtimeStore";
 
@@ -91,6 +91,7 @@ export async function GET(req) {
 export async function POST(req) {
   const session = await getSession();
   if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
+  if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const { action, handle } = await req.json().catch(() => ({}));
   const target = clean(handle);
   if (!target || target === session.handle) return Response.json({ ok: false, error: "Choose another user." }, { status: 400 });

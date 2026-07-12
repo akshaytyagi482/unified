@@ -15,9 +15,19 @@ import express from "express";
 import http from "http";
 import cors from "cors";
 import { Server } from "socket.io";
+import { jwtVerify } from "jose";
 
 const PORT = process.env.PORT || process.env.SOCKET_PORT || 4000;
 const REDIS_URL = process.env.REDIS_URL;
+
+// Identity: clients send a short-lived JWT (from /api/auth/socket-token) in
+// the handshake; we verify it with the shared AUTH_SECRET and use ONLY the
+// verified handle for presence, party control and personal rooms. Without
+// AUTH_SECRET we fall back to trusting claimed identities — dev only.
+const AUTH_SECRET = process.env.AUTH_SECRET;
+const DEV_TRUST = !AUTH_SECRET;
+if (DEV_TRUST) console.warn("⚠ AUTH_SECRET not set — trusting client-claimed identities (dev only, do not run in production)");
+const secretKey = AUTH_SECRET ? new TextEncoder().encode(AUTH_SECRET) : null;
 
 // Comma-separated allow-list (e.g. "https://youtoo.example"). "*" stays the
 // dev default so local setups keep working with zero config.
@@ -112,14 +122,38 @@ function removePartySocket(partyId, socketId) {
   broadcastParty(partyId, party);
 }
 
+io.use(async (socket, next) => {
+  socket.data.user = null;
+  const token = socket.handshake.auth?.token;
+  if (token && secretKey) {
+    try {
+      const { payload } = await jwtVerify(token, secretKey, { algorithms: ["HS256"] });
+      if (payload?.handle) {
+        socket.data.user = { handle: String(payload.handle).slice(0, 40), name: String(payload.name || payload.handle).slice(0, 60) };
+      }
+    } catch {} // bad/expired token -> guest
+  }
+  next();
+});
+
+// Verified identity, or the client's claim in DEV_TRUST mode. null = guest.
+function identity(socket, claimed) {
+  if (socket.data.user) return socket.data.user;
+  if (DEV_TRUST && claimed?.handle) return { handle: String(claimed.handle).slice(0, 40), name: String(claimed.name || claimed.handle).slice(0, 60) };
+  return null;
+}
+
 io.on("connection", (socket) => {
   // ---------- Presence (online + what they're watching) ----------
   socket.on("presence:hello", (user) => {
+    const id = identity(socket, user);
+    if (!id) return; // guests don't appear in presence
     const previous = presence.get(socket.id);
-    presence.set(socket.id, { ...previous, ...user, presence: previous?.presence === "watching" ? "watching" : "online" });
+    presence.set(socket.id, { ...previous, handle: id.handle, name: id.name, presence: previous?.presence === "watching" ? "watching" : "online" });
     // Personal room for inbox updates, including DMs the viewer previously
-    // removed from their visible conversation list.
-    if (user?.handle) socket.join("user:" + user.handle);
+    // removed from their visible conversation list. Verified handle only —
+    // this room carries private dm:inbox and party:kicked events.
+    socket.join("user:" + id.handle);
     mirrorPresence(presence.get(socket.id));
     io.emit("presence:update", Array.from(presence.values()));
   });
@@ -135,9 +169,8 @@ io.on("connection", (socket) => {
 
   // ---------- Watch parties (shared anchor only; personal settings stay local) ----------
   socket.on("party:join", async ({ partyId, user }) => {
-    const current = presence.get(socket.id);
-    const member = { handle: String(user?.handle || current?.handle || "").slice(0, 40), name: String(user?.name || current?.name || "Guest").slice(0, 60) };
-    if (!partyId || !member.handle) return;
+    const member = identity(socket, user);
+    if (!partyId || !member) return;
     socket.join(partyId);
     if (!parties.has(partyId)) {
       const saved = await restorePartyState(partyId);
@@ -214,6 +247,9 @@ io.on("connection", (socket) => {
   // ---------- DMs / group chats ----------
   socket.on("dm:join", (thread) => socket.join("dm:" + thread));
   socket.on("dm:message", ({ thread, line, memberHandles = [] }) => {
+    // Stamp the author with the verified identity so live relays can't
+    // impersonate (the REST layer, the source of truth, already enforces this).
+    if (socket.data.user && line) line.authorName = socket.data.user.handle;
     io.to("dm:" + thread).emit("dm:message", { thread, line });
     for (const handle of memberHandles) socket.to("user:" + handle).emit("dm:inbox", { thread });
   });

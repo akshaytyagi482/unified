@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useTheme } from "./ThemeProvider";
+import ConfirmButton from "./ConfirmButton";
 import { achievementProgress } from "@/lib/achievements";
 import { fileToResizedDataUrl } from "@/lib/clientImage";
 
@@ -26,10 +27,23 @@ export default function ProfileView({ user, achievements }) {
   const [subscriptions, setSubscriptions] = useState([]);
   const [newPlaylist, setNewPlaylist] = useState("");
   const [friendStatus, setFriendStatus] = useState("none");
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pwForm, setPwForm] = useState({ current: "", next: "" });
   const viewerAchievements = achievements.filter((a) => a.audience === "viewer");
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
   const isMe = !!(me && me.handle === profile.handle);
+  const tabs = isMe ? [...TABS, "History"] : TABS;
+
+  const [history, setHistory] = useState([]);
+  useEffect(() => {
+    if (!isMe) return;
+    fetch("/api/history", { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setHistory(d.history || []); }).catch(() => {});
+  }, [isMe]);
+  async function clearHistory() {
+    await fetch("/api/history", { method: "DELETE", credentials: "same-origin" }).catch(() => {});
+    setHistory([]);
+  }
 
   useEffect(() => {
     fetch("/api/playlists?owner=" + encodeURIComponent(profile.handle), { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setPlaylists(d.playlists || []); }).catch(() => {});
@@ -62,10 +76,15 @@ export default function ProfileView({ user, achievements }) {
     setNote(d.dev ? "Saved for this session." : "Profile updated."); setTimeout(() => setNote(""), 3000);
   }
   async function deleteAccount() {
-    if (typeof window !== "undefined" && !window.confirm("Delete your account permanently? This removes your profile, videos and posts. This can't be undone.")) return;
     const d = await fetch("/api/account", { method: "DELETE", credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
     if (d.ok) window.location.href = "/";
     else setNote(d.error || "Could not delete account.");
+  }
+  async function changePassword() {
+    const d = await fetch("/api/auth/password", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(pwForm) }).then((r) => r.json()).catch(() => ({}));
+    if (!d.ok) { setNote(d.error || "Could not change password."); return; }
+    setPwForm({ current: "", next: "" }); setPwOpen(false);
+    setNote("Password updated."); setTimeout(() => setNote(""), 3000);
   }
   async function createPlaylist() {
     const title = newPlaylist.trim();
@@ -74,8 +93,7 @@ export default function ProfileView({ user, achievements }) {
     if (d.ok) { setPlaylists((p) => [d.playlist, ...p]); setNewPlaylist(""); }
     else setNote(d.error || "Could not create playlist.");
   }
-  async function renamePlaylist(p) {
-    const title = typeof window !== "undefined" ? window.prompt("Playlist name", p.title) : null;
+  async function renamePlaylist(p, title) {
     if (!title?.trim()) return;
     const d = await fetch("/api/playlists/" + p._id, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ title: title.trim() }) }).then((r) => r.json()).catch(() => ({}));
     if (d.ok) setPlaylists((rows) => rows.map((x) => x._id === p._id ? d.playlist : x));
@@ -168,12 +186,24 @@ export default function ProfileView({ user, achievements }) {
             <Stat label="Achievements" value={viewerAchievements.length} />
             <Stat label="Playlists" value={playlists.length} />
           </div>
-          {isMe && <button onClick={deleteAccount} className="mt-3 text-[11px]" style={{ color: "var(--coral)" }}>Delete account</button>}
+          {isMe && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button onClick={() => setPwOpen((v) => !v)} className="text-[11px]" style={{ color: "var(--brand)" }}>Change password</button>
+              <ConfirmButton onConfirm={deleteAccount} confirmLabel="Erase everything — confirm" className="rounded-full px-2 py-0.5 text-[11px]" style={{ color: "var(--coral)" }}>Delete account</ConfirmButton>
+            </div>
+          )}
+          {isMe && pwOpen && (
+            <div className="mt-2 flex max-w-md flex-col gap-2 sm:flex-row">
+              <input type="password" value={pwForm.current} onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })} placeholder="Current password" autoComplete="current-password" className="field" />
+              <input type="password" value={pwForm.next} onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })} onKeyDown={(e) => e.key === "Enter" && changePassword()} placeholder="New password (8+ chars)" autoComplete="new-password" className="field" />
+              <button onClick={changePassword} className="btn-brand shrink-0 rounded-lg px-3 py-1.5 text-xs">Update</button>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="flex gap-2 border-b pb-2" style={{ borderColor: "var(--line)" }}>
-        {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
+        {tabs.map((t) => <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
       </div>
 
       {tab === "Playlists" && (
@@ -209,6 +239,28 @@ export default function ProfileView({ user, achievements }) {
         )
       )}
 
+      {tab === "History" && isMe && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-xs" style={{ color: "var(--muted)" }}>Only you can see your history. It records videos you actually watched.</p>
+            {history.length > 0 && <ConfirmButton onConfirm={clearHistory} confirmLabel="Clear all?" className="rounded-full px-2.5 py-1 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>Clear history</ConfirmButton>}
+          </div>
+          {history.length === 0 ? <Empty text="Nothing here yet — watch something!" /> : (
+            <div className="space-y-2">
+              {history.map((h) => (
+                <Link key={h.slug + h.at} href={`/watch/${h.slug}`} className="card flex items-center gap-3 p-2.5 hover:bg-white/5">
+                  {h.thumbnail ? <img src={h.thumbnail} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" /> : <span className="grid h-12 w-20 shrink-0 place-items-center rounded-lg text-lg" style={{ background: "var(--panel-3)" }}>▶</span>}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold">{h.title || h.slug}</div>
+                    <div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{h.at ? new Date(h.at).toLocaleString() : ""}</div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {tab === "Achievements" && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {viewerAchievements.map((a) => {
@@ -232,6 +284,9 @@ export default function ProfileView({ user, achievements }) {
 
 function PlaylistCard({ p, isMe, onRename, onDelete }) {
   const cover = p.videos?.[0]?.thumbnail;
+  const [renaming, setRenaming] = useState(false);
+  const [title, setTitle] = useState(p.title);
+  const commit = () => { onRename(p, title); setRenaming(false); };
   return (
     <div className="overflow-hidden rounded-xl2" style={{ border: "1px solid var(--line)" }}>
       <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
@@ -239,8 +294,15 @@ function PlaylistCard({ p, isMe, onRename, onDelete }) {
         <span className="absolute bottom-2 right-2 rounded px-1.5 py-0.5 font-mono text-[11px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>{p.videos?.length || 0} videos</span>
       </div>
       <div className="p-3">
-        <div className="text-sm font-semibold">{p.title}</div>
-        {isMe && <div className="mt-2 flex gap-3 text-[11px]"><button onClick={() => onRename(p)} style={{ color: "var(--brand)" }}>Rename</button><button onClick={() => onDelete(p)} style={{ color: "var(--coral)" }}>Delete</button></div>}
+        {renaming ? (
+          <div className="flex gap-2">
+            <input value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") { setTitle(p.title); setRenaming(false); } }} className="field text-sm" autoFocus aria-label="Playlist name" />
+            <button onClick={commit} className="btn-brand shrink-0 rounded-lg px-2.5 text-xs">Save</button>
+          </div>
+        ) : (
+          <div className="text-sm font-semibold">{p.title}</div>
+        )}
+        {isMe && !renaming && <div className="mt-2 flex gap-3 text-[11px]"><button onClick={() => { setTitle(p.title); setRenaming(true); }} style={{ color: "var(--brand)" }}>Rename</button><ConfirmButton onConfirm={() => onDelete(p)} confirmLabel="Delete?" className="rounded px-1 text-[11px]" style={{ color: "var(--coral)" }}>Delete</ConfirmButton></div>}
       </div>
     </div>
   );

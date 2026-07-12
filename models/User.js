@@ -51,6 +51,16 @@ const UserSchema = new mongoose.Schema(
     categoriesWatched: [String], // distinct category keys ever watched
     // Privacy: broadcast what I'm watching to friends (the concept's opt-in).
     shareWatching: { type: Boolean, default: true },
+    // Recently watched (newest first, capped at 50). Private to the owner.
+    history: [
+      {
+        _id: false,
+        slug: String,
+        title: String,
+        thumbnail: String,
+        at: { type: Date, default: Date.now },
+      },
+    ],
     // Auth + profile customization
     passwordHash: String, // scrypt hash for email/password accounts
     email: { type: String, unique: true, sparse: true }, // OAuth / contact email
@@ -62,6 +72,7 @@ const UserSchema = new mongoose.Schema(
     resetToken: String,
     resetTokenExp: Date,
     isAdmin: { type: Boolean, default: false }, // can access the moderation queue
+    banned: { type: Boolean, default: false }, // suspended by moderation
     backgroundStyle: String, // preset home backdrop key/gradient
     backgroundImageUrl: String, // custom uploaded home background
     borderStyle: { type: String, default: null }, // VIP animated profile border

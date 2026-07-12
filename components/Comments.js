@@ -30,6 +30,8 @@ export default function Comments({ slug }) {
   const [replyDraft, setReplyDraft] = useState("");
   const [editing, setEditing] = useState(null);
   const [editDraft, setEditDraft] = useState("");
+  const [reporting, setReporting] = useState(null);
+  const [reportDraft, setReportDraft] = useState("");
   const [note, setNote] = useState("");
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
@@ -67,10 +69,11 @@ export default function Comments({ slug }) {
     if (!d.ok) { flash(d.error || "Could not delete."); return; }
     setComments((rows) => rows.filter((x) => x.id !== c.id && x.parent !== c.id));
   }
-  async function report(c) {
-    const reason = typeof window !== "undefined" ? window.prompt("Why are you reporting this comment?") : null;
-    if (!reason?.trim()) return;
-    const d = await fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ targetType: "comment", targetId: c.id, context: slug, reason: reason.trim() }) }).then((r) => r.json()).catch(() => ({}));
+  async function submitReport(c) {
+    const reason = reportDraft.trim();
+    if (!reason) return;
+    const d = await fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ targetType: "comment", targetId: c.id, context: slug, reason }) }).then((r) => r.json()).catch(() => ({}));
+    setReporting(null); setReportDraft("");
     flash(d.ok ? "Reported. Thanks for keeping YouToo friendly." : d.error || "Could not report.");
   }
 
@@ -99,8 +102,14 @@ export default function Comments({ slug }) {
           {!isReply && me?.handle && <button onClick={() => { setReplyTo(replyTo === c.id ? null : c.id); setReplyDraft(""); }} style={{ color: "var(--muted)" }}>Reply</button>}
           {me?.handle === c.authorHandle && <button onClick={() => { setEditing(c.id); setEditDraft(c.body); }} style={{ color: "var(--muted)" }}>Edit</button>}
           {me?.handle === c.authorHandle && <button onClick={() => remove(c)} style={{ color: "var(--coral)" }}>Delete</button>}
-          {me?.handle && me.handle !== c.authorHandle && <button onClick={() => report(c)} style={{ color: "var(--muted)" }}>Report</button>}
+          {me?.handle && me.handle !== c.authorHandle && <button onClick={() => { setReporting(reporting === c.id ? null : c.id); setReportDraft(""); }} style={{ color: "var(--muted)" }}>Report</button>}
         </div>
+        {reporting === c.id && (
+          <div className="mt-2 flex gap-2">
+            <input value={reportDraft} onChange={(e) => setReportDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitReport(c)} maxLength={500} placeholder="Why are you reporting this comment?" className="field text-sm" autoFocus />
+            <button onClick={() => submitReport(c)} className="shrink-0 rounded-lg px-3 text-xs font-semibold" style={{ border: "1px solid var(--coral)", color: "var(--coral)" }}>Report</button>
+          </div>
+        )}
         {replyTo === c.id && (
           <div className="mt-2 flex gap-2">
             <input value={replyDraft} onChange={(e) => setReplyDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitReply()} placeholder={`Reply to @${c.authorHandle}...`} className="field text-sm" autoFocus />

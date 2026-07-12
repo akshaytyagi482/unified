@@ -8,6 +8,7 @@ import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
 import { parseYouTubeId, ytThumb } from "@/lib/youtube";
 import { runtimeUploads } from "@/lib/runtimeStore";
+import { isBanned } from "@/lib/blocks";
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -29,6 +30,7 @@ const slugify = (s) =>
 export async function POST(request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ ok: false, error: "Please sign in to add a video." }, { status: 401 });
+  if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const rl = await rateLimit(`addvideo:${session.handle}`, 10, 300);
   if (!rl.allowed) return NextResponse.json({ ok: false, error: "Too many videos too fast — try again shortly." }, { status: 429 });
 

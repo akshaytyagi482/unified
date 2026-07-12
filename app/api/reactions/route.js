@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { getSession } from "@/lib/auth";
 import { rateLimit } from "@/lib/redis";
 import { runtimeReactions } from "@/lib/runtimeStore";
+import { isBanned } from "@/lib/blocks";
 
 /** Timestamp reactions — emoji/notes pinned to a moment for friends to find. */
 export async function GET(req) {
@@ -23,6 +24,7 @@ export async function POST(req) {
   const session = await getSession();
   const { slug, t, emoji, note } = await req.json().catch(() => ({}));
   if (!slug) return Response.json({ ok: false, error: "slug required" }, { status: 400 });
+  if (session?.handle && (await isBanned(session.handle))) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const rl = await rateLimit(`react:${session?.handle || "anon"}`, 30, 60);
   if (!rl.allowed) return Response.json({ ok: false, error: "rate limited" }, { status: 429 });
 

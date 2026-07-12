@@ -1,6 +1,6 @@
 import Link from "next/link";
 import VideoGrid from "@/components/VideoGrid";
-import { getFriendRecommendations, getFriendsWatching, getSubscriptionFeed, getVideos } from "@/lib/data";
+import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getSubscriptionFeed, getVideos } from "@/lib/data";
 import { getSession } from "@/lib/auth";
 import { CATEGORIES, categoryByKey } from "@/lib/categories";
 
@@ -13,12 +13,14 @@ export default async function HomePage({ searchParams }) {
   const activeCat = categoryByKey(typeof sp?.cat === "string" ? sp.cat : "")?.key || "";
 
   const session = await getSession();
-  const [videos, friendsWatching, subFeed, friendRecs] = await Promise.all([
+  const [videos, friendsWatching, subFeed, friendRecs, myStats] = await Promise.all([
     getVideos(),
     session ? getFriendsWatching(session.handle) : [],
     session ? getSubscriptionFeed(session.handle) : [],
     session ? getFriendRecommendations(session.handle) : [],
+    session ? enrichAchievementStats({ handle: session.handle }) : null,
   ]);
+  const needsFriends = Boolean(session && myStats && (myStats.friendsCount || 0) === 0);
 
   const filtered = activeCat ? videos.filter((v) => categoryByKey(v.category)?.key === activeCat) : videos;
   const spotlight = friendsWatching.length ? friendsWatching : videos.slice(0, 4);
@@ -55,6 +57,20 @@ export default async function HomePage({ searchParams }) {
           </Link>
         </div>
       </section>
+
+      {/* Onboarding — the whole platform is friendship-first, so point there */}
+      {needsFriends && (
+        <section className="card flex flex-wrap items-center gap-4 p-5">
+          <span className="text-3xl" aria-hidden>🤝</span>
+          <div className="min-w-0 flex-1">
+            <div className="font-display text-base font-bold">YouToo is better with friends</div>
+            <p className="mt-0.5 text-sm" style={{ color: "var(--muted)" }}>
+              Add someone and you&apos;ll see when they&apos;re online, what they&apos;re watching, and join their watch parties in one tap.
+            </p>
+          </div>
+          <Link href="/friends" className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm">Find friends</Link>
+        </section>
+      )}
 
       {/* Watching now with friends — real presence, honest fallback */}
       <section>

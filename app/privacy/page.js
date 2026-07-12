@@ -7,32 +7,34 @@ export default function PrivacyPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="font-display text-2xl font-extrabold">Privacy Policy</h1>
-      <div className="mt-1 font-mono text-[11px]" style={{ color: "var(--muted-2)" }}>Last updated: template — review with counsel before launch.</div>
-
-      <div className="mt-4 rounded-xl px-3 py-2 text-xs" style={{ background: "var(--panel-2)", border: "1px solid var(--line)", color: "var(--amber)" }}>
-        This is a starting template, not legal advice. Adapt it to your actual data practices and jurisdiction (e.g. GDPR/CCPA) before launch.
-      </div>
+      <div className="mt-1 font-mono text-[11px]" style={{ color: "var(--muted-2)" }}>Last updated: July 2026 · plain-language beta policy</div>
 
       <H>What we collect</H>
-      <P>Account information you provide (handle, display name, and — if you sign up that way — email address). If you sign in with Google, we receive basic profile information from Google to create your account. We also store the content you create on YouToo (messages, club posts, fan-art links, bounties, reactions) and basic technical data needed to run the service (such as session cookies).</P>
+      <P>Account information you provide: your handle, display name, and — if you sign up with one — your email address. If you sign in with Google, we receive your basic Google profile (name, email, and account id) to create and link your account. Passwords are never stored in readable form; we keep only a salted scrypt hash.</P>
+      <P>Content you create: comments, messages and group chats, club posts and fan-art links, bounties, playlists, timestamp reactions and notes, and your profile customization (theme, backdrop, avatar).</P>
+      <P>Activity that powers features: your watch history (private to you, capped at the most recent 50 videos, clearable any time), achievement counters (hours watched, categories explored, parties hosted and joined, reactions left), subscriptions, friends, and your block list.</P>
+      <P>Presence: while you're online, we keep a short-lived record (it expires within about a minute of disconnecting) of whether you're online and — only if you've left "Share what I'm watching" on — which video you're watching, so friends can join you.</P>
 
       <H>How we use it</H>
-      <P>To operate YouToo: to sign you in, show your content to the people you share it with, keep the service secure, respond to reports and feedback, and comply with the law. We don’t sell your personal information.</P>
+      <P>To operate YouToo: sign you in, show your content to the people you share it with, sync watch parties, power achievements and recommendations, keep the service secure, respond to reports and feedback, and comply with the law. We don't sell your personal information and we don't show ads.</P>
 
       <H>Cookies</H>
-      <P>We use a session cookie to keep you signed in. It’s essential to the service. We don’t use advertising cookies.</P>
+      <P>We use one essential session cookie to keep you signed in (httpOnly, so scripts can't read it). We don't use advertising or tracking cookies. Embedded videos are served by YouTube, which may set its own cookies when a video loads — those are governed by Google's policies.</P>
 
       <H>Sharing</H>
-      <P>We share data with service providers that help us run YouToo (for example, our database and email providers) under appropriate safeguards, and when required by law. Embedded videos are served by their original platforms, which may set their own cookies when a video loads.</P>
+      <P>We share data with the providers that run YouToo's infrastructure (database, email delivery, hosting) under appropriate safeguards, and when required by law. Video content and search results come from the YouTube Data API; watching an embedded video connects your browser to YouTube.</P>
 
       <H>Your choices</H>
-      <P>You can edit or delete content you’ve posted, and request deletion of your account. Depending on where you live, you may have rights to access, correct, export, or delete your personal data; contact us through the feedback form to exercise them.</P>
+      <P>You control what's visible: turn "Share what I'm watching" off in Customize, block users to stop them contacting you, edit or delete anything you've posted, and clear your watch history from your profile. Deleting your account removes your profile, your videos, your bounties, and your club posts and memberships.</P>
+      <P>Depending on where you live, you may also have legal rights to access, correct, export, or delete your personal data — contact us through the feedback form to exercise them.</P>
 
-      <H>Retention & security</H>
-      <P>We keep your data for as long as your account is active or as needed to provide the service, then delete or anonymize it. We use reasonable technical measures to protect your data, but no system is perfectly secure.</P>
+      <H>Retention &amp; security</H>
+      <P>We keep your data while your account is active or as needed to provide the service, then delete or anonymize it. Live chats (watch parties, club hangouts) are never stored at all — they exist only while you're in the room. We protect data in transit with HTTPS and apply standard hardening, but no system is perfectly secure.</P>
 
       <H>Contact</H>
-      <P>Questions about privacy? Reach us through the in-product feedback form.</P>
+      <P>Questions about privacy? Reach us through the in-product <a href="/feedback" style={{ color: "var(--brand)" }}>feedback form</a>.</P>
+
+      <p className="mt-8 text-[11px]" style={{ color: "var(--muted-2)" }}>This policy is written in plain language for the YouToo beta. If you operate this service commercially or in regulated jurisdictions (GDPR/CCPA), have counsel review it.</p>
     </div>
   );
 }

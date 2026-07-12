@@ -27,7 +27,7 @@ function VideoBubble({ id, note }) {
   );
 }
 
-const IconBtn = (props) => <button {...props} className="grid h-6 w-6 place-items-center rounded text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }} />;
+const IconBtn = ({ title, ...props }) => <button {...props} title={title} aria-label={title} className="grid h-6 w-6 place-items-center rounded text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }} />;
 
 function MessageText({ body, onJoinParty }) {
   return String(body || "").split(/(https?:\/\/[^\s]+)/g).map((part, i) => {

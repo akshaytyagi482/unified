@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
-import { isBlockedBetween } from "@/lib/blocks";
+import { isBlockedBetween, isBanned } from "@/lib/blocks";
 import { runtimeThreads } from "@/lib/runtimeStore";
 
 const titleFor = (t, viewerHandle) => {
@@ -34,6 +34,7 @@ export async function GET() {
 export async function POST(req) {
   const session = await getSession();
   if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
+  if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const b = await req.json().catch(() => ({}));
   const kind = b.kind === "dm" ? "dm" : "group";
   const title = kind === "dm" ? String(b.toHandle || "").slice(0, 40) : String(b.title || "New group").slice(0, 60);

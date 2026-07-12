@@ -24,6 +24,7 @@ export async function POST(req) {
     if (!user || !user.passwordHash || !verifyPassword(password || "", user.passwordHash)) {
       return Response.json({ ok: false, error: "Invalid handle or password." }, { status: 401 });
     }
+    if (user.banned) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
     await setSession({ handle: user.handle, name: user.name });
     return Response.json({ ok: true, user: { handle: user.handle, name: user.name } });
   }

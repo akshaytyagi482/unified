@@ -54,6 +54,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [me, setMe] = useState(null);
   const meRef = useRef(null);
   const watchedRef = useRef(0); // seconds of real playback not yet reported
+  const historySent = useRef(false); // video details ride the first heartbeat
   const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty));
   const [ready, setReady] = useState(false);
   const [t, setT] = useState(0);
@@ -111,6 +112,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
 
   useEffect(() => {
     let poll, cancelled = false;
+    historySent.current = false;
     loadYT().then((YT) => {
       if (cancelled || !YT || !containerRef.current) return;
       const player = new YT.Player(containerRef.current, {
@@ -141,7 +143,9 @@ export default function WatchPlayer({ video, initialParty = "" }) {
           if (watchedRef.current >= 30) {
             const seconds = Math.round(watchedRef.current);
             watchedRef.current = 0;
-            fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ seconds, category: video.category || "", inParty: partyOpenRef.current }) }).catch(() => {});
+            const payload = { seconds, category: video.category || "", inParty: partyOpenRef.current };
+            if (!historySent.current) { historySent.current = true; payload.video = { slug: video.slug, title: video.title, thumbnail: video.thumbnail }; }
+            fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(payload) }).catch(() => {});
           }
         }
         if (partyOpenRef.current && playingRef.current && socket && !applyingRemote.current && Math.abs(ct - lastAnchor.current) >= 3) {
@@ -349,6 +353,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
             <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendChat()} placeholder="Message the party..." className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} />
             <button onClick={sendChat} className="btn-brand rounded-lg px-3 text-sm">Send</button>
           </div>
+          <p className="mt-2 text-[10px]" style={{ color: "var(--muted-2)" }}>Party chat is live-only and isn&apos;t saved.</p>
         </div>
       </div>}
     </div>

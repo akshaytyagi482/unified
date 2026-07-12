@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import ConfirmButton from "./ConfirmButton";
 
 export default function MyVideos({ videos }) {
   const [rows, setRows] = useState(videos || []);
   const [msg, setMsg] = useState("");
 
   async function del(slug) {
-    if (typeof window !== "undefined" && !window.confirm("Delete this video? This can't be undone.")) return;
     const res = await fetch("/api/videos?slug=" + encodeURIComponent(slug), { method: "DELETE", credentials: "same-origin" });
     if (res.status === 401) { window.location.href = "/login"; return; }
     const d = await res.json().catch(() => ({}));
@@ -27,7 +27,7 @@ export default function MyVideos({ videos }) {
             <div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{(v.views || 0).toLocaleString()} views{v.exclusive ? " · exclusive" : ""}</div>
           </div>
           <a href={"/watch/" + v.slug} className="rounded-lg px-3 py-1.5 text-xs" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Open</a>
-          <button onClick={() => del(v.slug)} className="rounded-lg px-3 py-1.5 text-xs" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>Delete</button>
+          <ConfirmButton onConfirm={() => del(v.slug)} confirmLabel="Really delete?" className="rounded-lg px-3 py-1.5 text-xs" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>Delete</ConfirmButton>
         </div>
       ))}
     </div>

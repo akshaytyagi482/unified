@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { getSession } from "@/lib/auth";
 import { rateLimit } from "@/lib/redis";
 import { runtimeBounties } from "@/lib/runtimeStore";
+import { isBanned } from "@/lib/blocks";
 
 const STATUSES = ["open", "in-production", "fulfilled"];
 
@@ -12,6 +13,7 @@ export async function POST(_request, { params }) {
   const { id } = await params;
   const session = await getSession();
   if (!session) return Response.json({ ok: false, error: "Please sign in to vote." }, { status: 401 });
+  if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const rl = await rateLimit(`vote:${session.handle}`, 60, 60);
   if (!rl.allowed) return Response.json({ ok: false, error: "Slow down a moment." }, { status: 429 });
   const conn = await connectDB();

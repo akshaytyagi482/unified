@@ -8,6 +8,7 @@ import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
 import { clubState, runtimeClubs } from "@/lib/runtimeStore";
 import { createNotification } from "@/lib/notify";
+import { isBanned } from "@/lib/blocks";
 
 const IMG_OK = (u) => /^https:\/\/[^\s"']+$/.test(u);
 const rid = (p) => p + Math.random().toString(36).slice(2, 9);
@@ -42,6 +43,7 @@ export async function POST(request, { params }) {
   const { slug } = await params;
   const session = await getSession();
   if (!session) return NextResponse.json({ ok: false, error: "Please sign in first." }, { status: 401 });
+  if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const rl = await rateLimit(`club:act:${session.handle}`, 80, 60);
   if (!rl.allowed) return NextResponse.json({ ok: false, error: "Slow down a moment." }, { status: 429 });
 
