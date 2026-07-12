@@ -17,7 +17,7 @@ export async function GET() {
   if (conn) {
     const User = (await import("@/models/User")).default;
     const u = await User.findOne({ handle: s.handle })
-      .select("handle name avatar bio theme isVip backgroundStyle backgroundImageUrl email emailVerified hoursWatched reactionsCount partiesHosted isCreator subscriberCount")
+      .select("handle name avatar bio theme isVip backgroundStyle backgroundImageUrl email emailVerified hoursWatched reactionsCount partiesHosted shareWatching isCreator subscriberCount")
       .lean();
     if (u) {
       return Response.json({
@@ -28,6 +28,7 @@ export async function GET() {
           backgroundStyle: u.backgroundStyle || "", backgroundImageUrl: u.backgroundImageUrl || "",
           hasEmail: !!u.email, emailVerified: !!u.emailVerified,
           hoursWatched: u.hoursWatched || 0, reactionsCount: u.reactionsCount || 0, partiesHosted: u.partiesHosted || 0,
+          shareWatching: u.shareWatching !== false,
           isCreator: !!u.isCreator, subscriberCount: u.subscriberCount || 0,
         },
       });
@@ -57,6 +58,7 @@ export async function PATCH(req) {
   // Personalization — persisted so it follows the account across devices.
   if (b.theme === "teal" || b.theme === "gold") upd.theme = b.theme;
   if (typeof b.isVip === "boolean") upd.isVip = b.isVip;
+  if (typeof b.shareWatching === "boolean") upd.shareWatching = b.shareWatching;
   if (typeof b.backgroundStyle === "string") {
     if (b.backgroundStyle === "" || BACKDROP_KEYS.includes(b.backgroundStyle)) upd.backgroundStyle = b.backgroundStyle;
   }

@@ -57,7 +57,7 @@ export default function FriendsPanel({ startOpen = false }) {
     const onPresence = (list) => {
       setFriends((prev) => prev.map((p) => {
         const hit = Array.isArray(list) && list.find((x) => x.handle === p.handle);
-        return hit ? { ...p, presence: hit.presence || "online" } : p;
+        return hit ? { ...p, presence: hit.presence || "online", watching: hit.watching || null } : p;
       }));
     };
     socket.on("presence:update", onPresence);
@@ -182,6 +182,10 @@ function FriendSection({ title, rows }) {
 
 function FriendRow({ person }) {
   const presence = person.presence || "offline";
+  // The concept's signature move: see a friend watching -> jump in with one tap.
+  const joinHref = presence === "watching" && person.watching
+    ? `/watch/${encodeURIComponent(person.watching)}?party=${encodeURIComponent(person.watching)}`
+    : null;
   return (
     <div className="flex items-center gap-3 rounded-xl px-2 py-2" style={{ background: presence === "watching" ? "var(--panel-2)" : "transparent" }}>
       <Link href={`/u/${person.handle}`} className="relative">
@@ -192,6 +196,7 @@ function FriendRow({ person }) {
         <Link href={`/u/${person.handle}`} className="block truncate text-sm font-medium">{person.name || person.handle}</Link>
         <div className="truncate text-[11px]" style={{ color: "var(--muted)" }}>{label[presence]}</div>
       </div>
+      {joinHref && <Link href={joinHref} className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</Link>}
     </div>
   );
 }

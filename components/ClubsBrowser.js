@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import VoiceChannel from "@/components/VoiceChannel";
+import ClubChat from "@/components/ClubChat";
 
 const im = (id, w = 640) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 
@@ -129,7 +130,7 @@ export default function ClubsBrowser({ clubs: initial }) {
             </div>
 
             <div className="flex gap-2">
-              {["discussion", "fan art", "voice"].map((tb) => (
+              {["discussion", "chat", "fan art", "voice"].map((tb) => (
                 <button key={tb} onClick={() => setTab(tb)} className="chip capitalize" data-active={tab === tb ? "true" : "false"}>{tb}</button>
               ))}
             </div>
@@ -211,6 +212,8 @@ export default function ClubsBrowser({ clubs: initial }) {
                 </div>
               </div>
             )}
+
+            {tab === "chat" && <ClubChat slug={club.slug} clubName={club.name} me={me} />}
 
             {tab === "voice" && <VoiceChannel room={"club_" + club.slug} title={club.name + " · Hangout"} />}
           </>

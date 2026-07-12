@@ -19,6 +19,7 @@ export default function CustomizePage() {
   const [me, setMe] = useState(null);
   const [bgKey, setBgKey] = useState("");
   const [customImage, setCustomImage] = useState("");
+  const [shareWatching, setShareWatching] = useState(true);
   const [note, setNote] = useState("");
 
   useEffect(() => {
@@ -27,6 +28,7 @@ export default function CustomizePage() {
       setMe(u || null);
       if (u?.backgroundStyle) setBgKey(u.backgroundStyle);
       if (u?.backgroundImageUrl) setCustomImage(u.backgroundImageUrl);
+      if (u) setShareWatching(u.shareWatching !== false);
     }).catch(() => {});
   }, []);
 
@@ -104,6 +106,22 @@ export default function CustomizePage() {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="card mt-5 p-5">
+        <div className="font-display text-lg font-bold">Privacy</div>
+        <label className="mt-3 flex cursor-pointer items-center gap-3">
+          <input
+            type="checkbox"
+            checked={shareWatching}
+            onChange={(e) => { const v = e.target.checked; setShareWatching(v); save({ shareWatching: v }); }}
+            className="h-4 w-4 accent-[var(--brand)]"
+          />
+          <span className="text-sm">Share what I&apos;m watching with friends</span>
+        </label>
+        <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>
+          When on, friends see the video you&apos;re watching and can join you. When off, you just show as online.
+        </p>
       </div>
 
       <div className="card mt-5 p-5">

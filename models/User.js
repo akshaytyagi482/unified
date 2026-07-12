@@ -46,6 +46,11 @@ const UserSchema = new mongoose.Schema(
     // Achievement counters (viewer track).
     reactionsCount: { type: Number, default: 0 }, // timestamp reactions left
     partiesHosted: { type: Number, default: 0 }, // watch parties started
+    partiesJoined: { type: Number, default: 0 }, // watch parties joined via invite
+    partyHours: { type: Number, default: 0 }, // time spent inside watch parties
+    categoriesWatched: [String], // distinct category keys ever watched
+    // Privacy: broadcast what I'm watching to friends (the concept's opt-in).
+    shareWatching: { type: Boolean, default: true },
     // Auth + profile customization
     passwordHash: String, // scrypt hash for email/password accounts
     email: { type: String, unique: true, sparse: true }, // OAuth / contact email

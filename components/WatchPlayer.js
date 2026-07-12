@@ -65,6 +65,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [roster, setRoster] = useState([]);
   const [hostHandle, setHostHandle] = useState("");
   const [pins, setPins] = useState(() => (video.timestampReactions || []).map((r, i) => ({ id: r._id || "pin" + i, t: r.t || 0, emoji: r.emoji || "📍", note: r.note || "", who: r.authorName || "friend" })));
+  const [noteDraft, setNoteDraft] = useState("");
   const [chat, setChat] = useState([]);
   const [draft, setDraft] = useState("");
   const [subscribed, setSubscribed] = useState(false);
@@ -84,6 +85,16 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     return () => { delete document.body.dataset.partyEmbed; };
   }, []);
   useEffect(() => { if (sharedParty) setPartyOpen(true); }, [sharedParty]);
+  // Count joining someone's party once per party (feeds "Party Animal").
+  useEffect(() => {
+    if (!sharedParty || !me?.handle) return;
+    const key = "youtoo-joined:" + sharedParty;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {}
+    fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-joined" }) }).catch(() => {});
+  }, [sharedParty, me]);
   useEffect(() => {
     partyOpenRef.current = partyOpen;
     if (!partyOpen) { setConnected(false); setMembers(1); setRoster([]); setHostHandle(""); setChat([]); }
@@ -124,13 +135,13 @@ export default function WatchPlayer({ video, initialParty = "" }) {
         const ct = p.getCurrentTime() || 0;
         const d = (p.getDuration && p.getDuration()) || 0;
         setT(ct); if (d) setDur(d);
-        // Watch-time heartbeat -> hoursWatched (viewer achievements).
+        // Watch-time heartbeat -> hoursWatched, partyHours, categories explored.
         if (playingRef.current && meRef.current?.handle) {
           watchedRef.current += 0.35;
           if (watchedRef.current >= 30) {
             const seconds = Math.round(watchedRef.current);
             watchedRef.current = 0;
-            fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ seconds }) }).catch(() => {});
+            fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ seconds, category: video.category || "", inParty: partyOpenRef.current }) }).catch(() => {});
           }
         }
         if (partyOpenRef.current && playingRef.current && socket && !applyingRemote.current && Math.abs(ct - lastAnchor.current) >= 3) {
@@ -160,7 +171,8 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     if (!socket) { setConnected(false); return; }
     setConnected(true);
     socket.emit("presence:hello", { handle: me?.handle || "you", name: myName });
-    socket.emit("presence:watching", partyId);
+    // Opt-in: only broadcast what I'm watching if the account allows it.
+    if (me?.shareWatching !== false) socket.emit("presence:watching", partyId);
     socket.emit("video:join", partyId);
     socket.emit("chat:room", partyId);
 
@@ -197,10 +209,12 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const seekTo = (sec) => { const p = playerRef.current; if (p && p.seekTo) { p.seekTo(sec, true); p.playVideo && p.playVideo(); } };
   const dropPin = async (emoji) => {
     const p = playerRef.current; const at = p && p.getCurrentTime ? p.getCurrentTime() : t;
+    const note = noteDraft.trim().slice(0, 140);
     setPicker(false);
-    setPins((prev) => [...prev, { id: "me" + Date.now(), t: at, emoji, note: "", who: myName }]);
-    if (partyOpen && socket) socket.emit("reaction:add", { videoSlug: partyId, reaction: { t: at, emoji, note: "", authorName: myName } });
-    try { await fetch("/api/reactions", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ slug: partyId, t: at, emoji }) }); } catch {}
+    setNoteDraft("");
+    setPins((prev) => [...prev, { id: "me" + Date.now(), t: at, emoji, note, who: myName }]);
+    if (partyOpen && socket) socket.emit("reaction:add", { videoSlug: partyId, reaction: { t: at, emoji, note, authorName: myName } });
+    try { await fetch("/api/reactions", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ slug: partyId, t: at, emoji, note }) }); } catch {}
   };
   const sendChat = () => {
     if (!partyOpen || !draft.trim()) return;
@@ -267,7 +281,23 @@ export default function WatchPlayer({ video, initialParty = "" }) {
             <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${pct}%`, background: "#fff", border: "1px solid var(--brand)" }} />
             {pins.map((pin) => <div key={pin.id} className="group absolute -top-1 -translate-x-1/2" style={{ left: `${dur ? (pin.t / dur) * 100 : 0}%` }} onClick={(e) => { e.stopPropagation(); seekTo(pin.t); }} title={`${pin.who}: ${pin.note || "reacted"}`}><span className="block cursor-pointer text-sm leading-none">{pin.emoji}</span></div>)}
           </div>
-          {picker && <div className="mt-2 flex gap-1.5 rounded-lg p-2" style={{ background: "var(--panel-3)" }}>{EMOJIS.map((e) => <button key={e} onClick={() => dropPin(e)} className="text-lg transition-transform hover:scale-125">{e}</button>)}</div>}
+          {picker && (
+            <div className="mt-2 space-y-2 rounded-lg p-2" style={{ background: "var(--panel-3)" }}>
+              <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} maxLength={140} placeholder="Add a note (optional) — your friends see it on the timeline" className="w-full rounded-md px-2.5 py-1.5 text-xs outline-none" style={{ background: "var(--panel-2)", border: "1px solid var(--line-2)", color: "var(--ink)" }} />
+              <div className="flex gap-1.5">{EMOJIS.map((e) => <button key={e} onClick={() => dropPin(e)} className="text-lg transition-transform hover:scale-125">{e}</button>)}</div>
+            </div>
+          )}
+          {pins.some((pin) => pin.note) && (
+            <div className="mt-2 space-y-1">
+              {pins.filter((pin) => pin.note).slice(-3).map((pin) => (
+                <button key={pin.id} onClick={() => seekTo(pin.t)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-[11px]" style={{ background: "var(--panel-3)" }}>
+                  <span>{pin.emoji}</span>
+                  <span className="min-w-0 flex-1 truncate" style={{ color: "var(--ink)" }}>{pin.note}</span>
+                  <span className="shrink-0 font-mono text-[10px]" style={{ color: "var(--muted)" }}>{pin.who} · {clock(pin.t)}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="card mt-3 p-3">

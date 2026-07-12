@@ -1,6 +1,6 @@
 import Link from "next/link";
 import VideoGrid from "@/components/VideoGrid";
-import { getFriendsWatching, getSubscriptionFeed, getVideos } from "@/lib/data";
+import { getFriendRecommendations, getFriendsWatching, getSubscriptionFeed, getVideos } from "@/lib/data";
 import { getSession } from "@/lib/auth";
 import { CATEGORIES, categoryByKey } from "@/lib/categories";
 
@@ -13,10 +13,11 @@ export default async function HomePage({ searchParams }) {
   const activeCat = categoryByKey(typeof sp?.cat === "string" ? sp.cat : "")?.key || "";
 
   const session = await getSession();
-  const [videos, friendsWatching, subFeed] = await Promise.all([
+  const [videos, friendsWatching, subFeed, friendRecs] = await Promise.all([
     getVideos(),
     session ? getFriendsWatching(session.handle) : [],
     session ? getSubscriptionFeed(session.handle) : [],
+    session ? getFriendRecommendations(session.handle) : [],
   ]);
 
   const filtered = activeCat ? videos.filter((v) => categoryByKey(v.category)?.key === activeCat) : videos;
@@ -69,6 +70,14 @@ export default async function HomePage({ searchParams }) {
         <section>
           <h2 className="mb-3 font-display text-lg font-bold">From your subscriptions</h2>
           <VideoGrid videos={subFeed} />
+        </section>
+      )}
+
+      {/* Channels your friends follow that you don't (yet) */}
+      {friendRecs.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-lg font-bold">Popular with your friends</h2>
+          <VideoGrid videos={friendRecs} />
         </section>
       )}
 
