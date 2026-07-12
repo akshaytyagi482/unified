@@ -1,18 +1,28 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { backdropCss } from "@/lib/backdrops";
 
 /**
  * Holds the VIP + theme state for the whole client tree and performs the
  * signature Teal <-> Gold morph by toggling data-theme on <body> and adding
  * a short-lived .morphing class so the recolor animates. State is mirrored to
- * localStorage so the choice survives reloads.
+ * localStorage for instant paint and to the account (PATCH /api/me) so it
+ * follows the user across devices — the account wins when signed in. The
+ * saved home backdrop is applied here too, so it shows on every page.
  */
 const ThemeCtx = createContext(null);
+
+export function applyBackdrop({ backgroundImageUrl, backgroundStyle } = {}) {
+  const css = backgroundImageUrl ? `center/cover fixed url(${JSON.stringify(backgroundImageUrl)})` : backdropCss(backgroundStyle);
+  document.body.style.background = css || "";
+}
 
 export function ThemeProvider({ children }) {
   const [isVip, setIsVip] = useState(false);
   const [theme, setTheme] = useState("teal");
+  const [signedIn, setSignedIn] = useState(false);
+  const loaded = useRef(false);
 
   useEffect(() => {
     try {
@@ -21,6 +31,18 @@ export function ThemeProvider({ children }) {
       setIsVip(v);
       setTheme(t);
     } catch {}
+    fetch("/api/me", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((d) => {
+        const u = d?.user;
+        if (!u?.handle) return;
+        setSignedIn(true);
+        if (u.theme === "teal" || u.theme === "gold") setTheme(u.theme);
+        if (typeof u.isVip === "boolean") setIsVip(u.isVip);
+        if (u.backgroundImageUrl || u.backgroundStyle) applyBackdrop(u);
+      })
+      .catch(() => {})
+      .finally(() => { loaded.current = true; });
   }, []);
 
   useEffect(() => {
@@ -31,16 +53,23 @@ export function ThemeProvider({ children }) {
     } catch {}
   }, [theme, isVip]);
 
+  const persist = useCallback((patch) => {
+    if (!signedIn) return;
+    fetch("/api/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(patch) }).catch(() => {});
+  }, [signedIn]);
+
   const morph = useCallback((next) => {
     document.body.classList.add("morphing");
     setTheme(next);
+    persist({ theme: next });
     window.setTimeout(() => document.body.classList.remove("morphing"), 750);
-  }, []);
+  }, [persist]);
 
   const goVip = useCallback(() => {
     setIsVip(true);
+    persist({ isVip: true });
     morph("gold");
-  }, [morph]);
+  }, [morph, persist]);
 
   const toggleTheme = useCallback(() => {
     morph(theme === "gold" ? "teal" : "gold");

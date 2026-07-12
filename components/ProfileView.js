@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useTheme } from "./ThemeProvider";
+import { achievementProgress } from "@/lib/achievements";
 import { fileToResizedDataUrl } from "@/lib/clientImage";
 
 const TABS = ["Playlists", "Subscriptions", "Achievements"];
@@ -96,6 +97,11 @@ export default function ProfileView({ user, achievements }) {
     else setNote("");
     await loadFriendStatus();
   }
+  async function resendVerification() {
+    const d = await fetch("/api/auth/verify", { method: "POST", credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
+    setNote(d.ok ? (d.alreadyVerified ? "Already verified." : "Verification email sent — check your inbox.") : d.error || "Could not send.");
+    setTimeout(() => setNote(""), 4000);
+  }
   async function messageFriend() {
     if (!me) { window.location.href = "/login"; return; }
     const d = await fetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ kind: "dm", toHandle: profile.handle }) }).then((r) => r.json()).catch(() => ({}));
@@ -148,6 +154,15 @@ export default function ProfileView({ user, achievements }) {
             <p className="mt-2 max-w-lg text-sm" style={{ color: "var(--muted)" }}>{profile.bio || "No bio yet."}</p>
           )}
           {note && <div className="mt-1 text-[11px]" style={{ color: "var(--brand)" }}>{note}</div>}
+          {isMe && me?.hasEmail && !me.emailVerified && (
+            <div className="mt-2 flex items-center gap-2 rounded-lg px-3 py-2 text-[11px]" style={{ background: "var(--panel-2)", border: "1px solid var(--line)", color: "var(--muted)" }}>
+              <span>Your email isn&apos;t verified yet.</span>
+              <button onClick={resendVerification} className="font-semibold" style={{ color: "var(--brand)" }}>Resend verification email</button>
+            </div>
+          )}
+          {isMe && me?.hasEmail && me.emailVerified && (
+            <div className="mt-2 text-[11px]" style={{ color: "var(--online, var(--brand))" }}>✓ Email verified</div>
+          )}
           <div className="mt-3 flex gap-5">
             <Stat label="Hours watched" value={(user.hoursWatched || 0).toLocaleString()} />
             <Stat label="Achievements" value={viewerAchievements.length} />
@@ -197,8 +212,7 @@ export default function ProfileView({ user, achievements }) {
       {tab === "Achievements" && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {viewerAchievements.map((a) => {
-            const pct = Math.min(100, Math.round(((user.hoursWatched || 0) / (a.threshold || 1)) * 100));
-            const unlocked = (user.hoursWatched || 0) >= (a.threshold || 0) || a.tier === "teal";
+            const { pct, unlocked } = achievementProgress(user, a);
             return (
               <div key={a.key} className="card flex items-center gap-4 p-4" style={{ opacity: unlocked ? 1 : 0.75 }}>
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl" style={{ background: "var(--panel-3)" }}>{a.icon}</div>
