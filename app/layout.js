@@ -1,5 +1,6 @@
 import "./globals.css";
 import { Bricolage_Grotesque, Inter, Space_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import Nav from "@/components/Nav";
 import Sidebar from "@/components/Sidebar";
@@ -103,6 +104,7 @@ export default function RootLayout({ children }) {
             <PartyDock />
           </div>
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   );
