@@ -43,21 +43,40 @@ export default async function WatchPage({ params, searchParams }) {
 
   const upNext = all.filter((v) => v.slug !== video.slug).slice(0, 4);
 
-  // Schema.org VideoObject — rich results eligibility for search engines.
+  // Schema.org VideoObject + breadcrumbs — rich results eligibility.
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "VideoObject",
-    name: video.title,
-    description: video.description || video.title,
-    thumbnailUrl: [video.thumbnail],
-    uploadDate: video.publishedAt || new Date().toISOString(),
-    duration: `PT${Math.floor((video.durationSeconds || 0) / 60)}M${(video.durationSeconds || 0) % 60}S`,
-    contentUrl: `${SITE_URL}/watch/${video.slug}`,
-    interactionStatistic: {
-      "@type": "InteractionCounter",
-      interactionType: { "@type": "WatchAction" },
-      userInteractionCount: video.views || 0,
-    },
+    "@graph": [
+      {
+        "@type": "VideoObject",
+        name: video.title,
+        description: video.description || video.title,
+        thumbnailUrl: [video.thumbnail],
+        uploadDate: video.publishedAt || new Date().toISOString(),
+        duration: `PT${Math.floor((video.durationSeconds || 0) / 60)}M${(video.durationSeconds || 0) % 60}S`,
+        contentUrl: `${SITE_URL}/watch/${video.slug}`,
+        embedUrl: video.youtubeId ? `https://www.youtube.com/embed/${video.youtubeId}` : undefined,
+        ...(video.category ? { genre: video.category } : {}),
+        ...(video.channelName
+          ? { author: { "@type": "Person", name: video.channelName, ...(video.channelId ? { url: `${SITE_URL}/channel/${video.channelId}` } : {}) } }
+          : {}),
+        interactionStatistic: {
+          "@type": "InteractionCounter",
+          interactionType: { "@type": "WatchAction" },
+          userInteractionCount: video.views || 0,
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "YouToo", item: SITE_URL },
+          ...(video.channelId
+            ? [{ "@type": "ListItem", position: 2, name: video.channelName || "Channel", item: `${SITE_URL}/channel/${video.channelId}` }]
+            : []),
+          { "@type": "ListItem", position: video.channelId ? 3 : 2, name: video.title, item: `${SITE_URL}/watch/${video.slug}` },
+        ],
+      },
+    ],
   };
 
   if (embed) return <WatchPlayer video={video} initialParty={party} />;

@@ -15,10 +15,31 @@ export async function generateMetadata({ params }) {
   };
 }
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
 export default async function ProfilePage({ params }) {
   const { handle } = await params;
   const [user, videos] = await Promise.all([getUserByHandle(handle), getVideos()]);
   if (!user) notFound();
   const achievements = getAchievements();
-  return <ProfileView user={await enrichAchievementStats(user)} achievements={achievements} videos={videos} />;
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    mainEntity: {
+      "@type": "Person",
+      name: user.name,
+      alternateName: `@${user.handle}`,
+      description: user.bio || undefined,
+      ...(user.avatar && /^https:\/\//.test(user.avatar) ? { image: user.avatar } : {}),
+      url: `${SITE_URL}/u/${user.handle}`,
+    },
+  };
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <ProfileView user={await enrichAchievementStats(user)} achievements={achievements} videos={videos} />
+    </>
+  );
 }

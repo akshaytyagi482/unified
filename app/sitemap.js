@@ -1,15 +1,26 @@
-import { getVideos, getClubs } from "@/lib/data";
+import { getVideos } from "@/lib/data";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export default async function sitemap() {
-  const [videos, clubs] = await Promise.all([getVideos(), getClubs()]);
+  const videos = await getVideos();
 
-  const staticRoutes = ["", "/clubs", "/bounties", "/messages", "/feedback","/terms","/privacy"].map((p) => ({
-    url: `${SITE_URL}${p}`,
+  // Public, indexable routes only — private/user-specific pages (/messages,
+  // /friends, /customize, /moderation) are deliberately absent and disallowed
+  // in robots so the signals agree.
+  const staticRoutes = [
+    { path: "", priority: 1, changeFrequency: "daily" },
+    { path: "/clubs", priority: 0.8, changeFrequency: "daily" },
+    { path: "/bounties", priority: 0.7, changeFrequency: "daily" },
+    { path: "/achievements", priority: 0.5, changeFrequency: "monthly" },
+    { path: "/feedback", priority: 0.3, changeFrequency: "yearly" },
+    { path: "/terms", priority: 0.2, changeFrequency: "yearly" },
+    { path: "/privacy", priority: 0.2, changeFrequency: "yearly" },
+  ].map(({ path, priority, changeFrequency }) => ({
+    url: `${SITE_URL}${path}`,
     lastModified: new Date(),
-    changeFrequency: "daily",
-    priority: p === "" ? 1 : 0.7,
+    changeFrequency,
+    priority,
   }));
 
   const videoRoutes = videos.map((v) => ({
@@ -19,12 +30,5 @@ export default async function sitemap() {
     priority: 0.8,
   }));
 
-  const clubRoutes = clubs.map((c) => ({
-    url: `${SITE_URL}/clubs`,
-    lastModified: new Date(),
-    changeFrequency: "weekly",
-    priority: 0.6,
-  }));
-
-  return [...staticRoutes, ...videoRoutes, ...clubRoutes];
+  return [...staticRoutes, ...videoRoutes];
 }

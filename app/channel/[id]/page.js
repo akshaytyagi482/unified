@@ -10,11 +10,25 @@ function fmt(n) {
   return String(n || 0);
 }
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const channel = await getYouTubeChannel(id);
   if (!channel) return { title: "Channel not found" };
-  return { title: channel.title, description: channel.description || `Watch ${channel.title} on YouToo.` };
+  const description = (channel.description || `Watch ${channel.title} on YouToo.`).slice(0, 160);
+  return {
+    title: channel.title,
+    description,
+    alternates: { canonical: `/channel/${id}` },
+    openGraph: {
+      type: "profile",
+      title: channel.title,
+      description,
+      url: `${SITE_URL}/channel/${id}`,
+      ...(channel.channelAvatar ? { images: [{ url: channel.channelAvatar }] } : {}),
+    },
+  };
 }
 
 export default async function ChannelPage({ params }) {
@@ -23,8 +37,36 @@ export default async function ChannelPage({ params }) {
   if (!channel) notFound();
   const result = await getYouTubeVideos({ channelId: id, maxResults: 12 });
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ProfilePage",
+        mainEntity: {
+          "@type": "Person",
+          name: channel.title,
+          description: channel.description || undefined,
+          ...(channel.channelAvatar ? { image: channel.channelAvatar } : {}),
+          interactionStatistic: {
+            "@type": "InteractionCounter",
+            interactionType: { "@type": "FollowAction" },
+            userInteractionCount: channel.subscriberCount || 0,
+          },
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "YouToo", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: channel.title, item: `${SITE_URL}/channel/${id}` },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="space-y-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
         {channel.channelAvatar ? (
           <img src={channel.channelAvatar} alt="" className="h-24 w-24 rounded-full object-cover" style={{ border: "3px solid var(--brand)" }} />
