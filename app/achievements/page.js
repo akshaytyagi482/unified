@@ -1,4 +1,4 @@
-import { getAchievements, getBounties, getUserByHandle } from "@/lib/data";
+import { enrichAchievementStats, getAchievements, getUserByHandle } from "@/lib/data";
 import { getSession } from "@/lib/auth";
 import { achievementProgress } from "@/lib/achievements";
 
@@ -37,11 +37,7 @@ export default async function AchievementsPage() {
   let user = null;
   if (session) {
     user = await getUserByHandle(session.handle);
-    if (user) {
-      // "Bounty Hero" counts bounties this creator marked fulfilled.
-      const bounties = await getBounties();
-      user = { ...user, bountiesFulfilled: bounties.filter((b) => b.creatorHandle === session.handle && b.status === "fulfilled").length };
-    }
+    if (user) user = await enrichAchievementStats(user);
   }
 
   return (

@@ -27,6 +27,15 @@ export default function PartyDock() {
       const next = { url };
       setParty(next);
       try { sessionStorage.setItem(KEY, JSON.stringify(next)); } catch {}
+      // Feeds "Party Animal" — once per party per session.
+      try {
+        const partyId = new URL(url, window.location.origin).searchParams.get("party");
+        const guard = "youtoo-joined:" + partyId;
+        if (partyId && !sessionStorage.getItem(guard)) {
+          sessionStorage.setItem(guard, "1");
+          fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-joined" }) }).catch(() => {});
+        }
+      } catch {}
     };
     window.addEventListener("youtoo:join-party", join);
     return () => window.removeEventListener("youtoo:join-party", join);
@@ -45,7 +54,7 @@ export default function PartyDock() {
     if (!socket || !party || !me?.handle || onPartyPage) return;
     const partyId = new URL(party.url, window.location.origin).searchParams.get("party");
     if (!partyId) return;
-    socket.emit("presence:watching", partyId);
+    if (me.shareWatching !== false) socket.emit("presence:watching", partyId);
     socket.emit("party:join", { partyId, user: { handle: me.handle, name: me.name || me.handle } });
     return () => { socket.emit("party:leave", partyId); socket.emit("presence:watching", null); };
   }, [socket, party, me, onPartyPage]);

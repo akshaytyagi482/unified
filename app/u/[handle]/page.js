@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import ProfileView from "@/components/ProfileView";
-import { getUserByHandle, getAchievements, getVideos } from "@/lib/data";
+import { enrichAchievementStats, getUserByHandle, getAchievements, getVideos } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -20,5 +20,5 @@ export default async function ProfilePage({ params }) {
   const [user, videos] = await Promise.all([getUserByHandle(handle), getVideos()]);
   if (!user) notFound();
   const achievements = getAchievements();
-  return <ProfileView user={user} achievements={achievements} videos={videos} />;
+  return <ProfileView user={await enrichAchievementStats(user)} achievements={achievements} videos={videos} />;
 }

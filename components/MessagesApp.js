@@ -174,7 +174,9 @@ export default function MessagesApp() {
       </div>
 
       <div className="grid min-w-0 gap-4 md:grid-cols-[280px_minmax(0,1fr)]">
-        <div>
+        {/* min-w-0 beats the grid item's min-width:auto — without it a long
+            nowrap preview (e.g. a party link) widens the whole column. */}
+        <div className="min-w-0">
           <button onClick={() => setShowNew((v) => !v)} className="btn-brand mb-2 w-full rounded-lg py-2 text-sm">＋ New group</button>
           {showNew && (
             <div className="card mb-2 space-y-2 p-3">
@@ -231,7 +233,7 @@ export default function MessagesApp() {
                       ) : l.kind === "video" ? (
                         <div>{thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="mb-0.5 block text-[10px] font-bold" style={{ color: "var(--muted)" }}>{l.authorName}</Link>}<VideoBubble id={l.videoId} note={l.body} /></div>
                       ) : (
-                        <div className="message-bubble min-w-0 break-words rounded-2xl px-3.5 py-2 text-sm" style={{ background: mine(l) ? "var(--brand)" : "var(--panel-3)", color: mine(l) ? "var(--brand-ink)" : "var(--ink)" }}>
+                        <div className="message-bubble min-w-0 break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2 text-sm" style={{ background: mine(l) ? "var(--brand)" : "var(--panel-3)", color: mine(l) ? "var(--brand-ink)" : "var(--ink)" }}>
                           {thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="block text-[10px] font-bold opacity-70">{l.authorName}</Link>}
                           <MessageText body={l.body} onJoinParty={joinParty} />{l.edited && <span className="ml-1 text-[10px] opacity-60">· edited</span>}
                         </div>

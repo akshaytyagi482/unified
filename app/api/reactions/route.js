@@ -26,7 +26,7 @@ export async function POST(req) {
   const rl = await rateLimit(`react:${session?.handle || "anon"}`, 30, 60);
   if (!rl.allowed) return Response.json({ ok: false, error: "rate limited" }, { status: 429 });
 
-  const reaction = { authorName: session?.name || session?.handle || "You", t: Number(t) || 0, emoji: emoji || "❤", note: note || "" };
+  const reaction = { authorName: session?.name || session?.handle || "You", t: Number(t) || 0, emoji: emoji || "❤", note: String(note || "").slice(0, 140) };
   const conn = await connectDB();
   if (conn) {
     const Video = (await import("@/models/Video")).default;

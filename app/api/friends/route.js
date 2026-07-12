@@ -42,7 +42,11 @@ async function listDb(session, ctx) {
     else if (r.status === "pending") incoming.push(other);
   }
   const presence = await listPresence(friends.map((f) => f.handle));
-  return { friends: friends.map((f) => ({ ...f, presence: presence[f.handle]?.presence || "offline" })), incoming, sent };
+  return {
+    friends: friends.map((f) => ({ ...f, presence: presence[f.handle]?.presence || "offline", watching: presence[f.handle]?.watching || null })),
+    incoming,
+    sent,
+  };
 }
 
 function listRuntime(session) {
