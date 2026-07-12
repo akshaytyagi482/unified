@@ -5,6 +5,10 @@ import { connectDB } from "@/lib/mongodb";
 import { runtimeReports } from "@/lib/runtimeStore";
 
 async function adminCheck(handle) {
+  // Bootstrap admins from env so the first admin doesn't require hand-editing
+  // the database: ADMIN_HANDLES="alice,bob"
+  const envAdmins = (process.env.ADMIN_HANDLES || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (envAdmins.includes(handle)) return { admin: true, dev: false };
   const conn = await connectDB();
   if (!conn) return { admin: true, dev: true }; // dev: owner can view locally
   const User = (await import("@/models/User")).default;

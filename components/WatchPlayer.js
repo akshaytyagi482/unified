@@ -52,6 +52,8 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const partyOpenRef = useRef(Boolean(sharedParty));
 
   const [me, setMe] = useState(null);
+  const meRef = useRef(null);
+  const watchedRef = useRef(0); // seconds of real playback not yet reported
   const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty));
   const [ready, setReady] = useState(false);
   const [t, setT] = useState(0);
@@ -75,6 +77,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const myName = me?.name || me?.handle || "You";
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
+  useEffect(() => { meRef.current = me; }, [me]);
   useEffect(() => {
     if (window.self === window.top) return;
     document.body.dataset.partyEmbed = "true";
@@ -121,12 +124,28 @@ export default function WatchPlayer({ video, initialParty = "" }) {
         const ct = p.getCurrentTime() || 0;
         const d = (p.getDuration && p.getDuration()) || 0;
         setT(ct); if (d) setDur(d);
+        // Watch-time heartbeat -> hoursWatched (viewer achievements).
+        if (playingRef.current && meRef.current?.handle) {
+          watchedRef.current += 0.35;
+          if (watchedRef.current >= 30) {
+            const seconds = Math.round(watchedRef.current);
+            watchedRef.current = 0;
+            fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ seconds }) }).catch(() => {});
+          }
+        }
         if (partyOpenRef.current && playingRef.current && socket && !applyingRemote.current && Math.abs(ct - lastAnchor.current) >= 3) {
           lastAnchor.current = ct; socket.emit("party:anchor", { partyId, anchor: ct, isPlaying: true });
         }
       }, 350);
     });
-    return () => { cancelled = true; if (poll) clearInterval(poll); const p = playerRef.current; try { p && p.destroy && p.destroy(); } catch {} playerRef.current = null; };
+    return () => {
+      cancelled = true; if (poll) clearInterval(poll);
+      if (watchedRef.current >= 5 && meRef.current?.handle && navigator.sendBeacon) {
+        try { navigator.sendBeacon("/api/watch/progress", new Blob([JSON.stringify({ seconds: Math.round(watchedRef.current) })], { type: "application/json" })); } catch {}
+      }
+      watchedRef.current = 0;
+      const p = playerRef.current; try { p && p.destroy && p.destroy(); } catch {} playerRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video.youtubeId]);
 
@@ -257,7 +276,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
           <div className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Captions, quality and speed live in the player's own menu. Each viewer sets their own.</div>
         </div>
 
-        {!partyOpen && <div className="mt-3"><button onClick={() => setPartyOpen(true)} className="btn-brand rounded-xl px-5 py-2.5 text-sm">Start a watch party</button></div>}
+        {!partyOpen && <div className="mt-3"><button onClick={() => { setPartyOpen(true); if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {}); }} className="btn-brand rounded-xl px-5 py-2.5 text-sm">Start a watch party</button></div>}
 
         <div className="mt-4">
           <h1 className="font-display text-xl font-bold leading-snug">{video.title}</h1>

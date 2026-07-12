@@ -43,6 +43,9 @@ const UserSchema = new mongoose.Schema(
     isCreator: { type: Boolean, default: false },
     subscriberCount: { type: Number, default: 0 },
     hoursWatched: { type: Number, default: 0 },
+    // Achievement counters (viewer track).
+    reactionsCount: { type: Number, default: 0 }, // timestamp reactions left
+    partiesHosted: { type: Number, default: 0 }, // watch parties started
     // Auth + profile customization
     passwordHash: String, // scrypt hash for email/password accounts
     email: { type: String, unique: true, sparse: true }, // OAuth / contact email

@@ -1,16 +1,27 @@
 import Link from "next/link";
 import VideoGrid from "@/components/VideoGrid";
-import { getVideos } from "@/lib/data";
+import { getFriendsWatching, getSubscriptionFeed, getVideos } from "@/lib/data";
+import { getSession } from "@/lib/auth";
+import { CATEGORIES, categoryByKey } from "@/lib/categories";
 
 // Re-render on each request so DB updates appear without a rebuild, while
 // still allowing a static fallback when no DB is present.
 export const dynamic = "force-dynamic";
 
-const categories = ["All", "Science", "Food", "Outdoors", "Music", "Making", "Travel"];
+export default async function HomePage({ searchParams }) {
+  const sp = await searchParams;
+  const activeCat = categoryByKey(typeof sp?.cat === "string" ? sp.cat : "")?.key || "";
 
-export default async function HomePage() {
-  const videos = await getVideos();
-  const watchingNow = videos.slice(0, 4);
+  const session = await getSession();
+  const [videos, friendsWatching, subFeed] = await Promise.all([
+    getVideos(),
+    session ? getFriendsWatching(session.handle) : [],
+    session ? getSubscriptionFeed(session.handle) : [],
+  ]);
+
+  const filtered = activeCat ? videos.filter((v) => categoryByKey(v.category)?.key === activeCat) : videos;
+  const spotlight = friendsWatching.length ? friendsWatching : videos.slice(0, 4);
+  const spotlightTitle = friendsWatching.length ? "Watching now with friends" : "Popular on YouToo";
 
   return (
     <div className="space-y-8">
@@ -44,28 +55,43 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Watching now with friends */}
+      {/* Watching now with friends — real presence, honest fallback */}
       <section>
         <div className="mb-3 flex items-center gap-2">
-          <span className="presence-dot presence-watching" />
-          <h2 className="font-display text-lg font-bold">Watching now with friends</h2>
+          {friendsWatching.length > 0 && <span className="presence-dot presence-watching" />}
+          <h2 className="font-display text-lg font-bold">{spotlightTitle}</h2>
         </div>
-        {watchingNow.length ? <VideoGrid videos={watchingNow} /> : <EmptyVideos />}
+        {spotlight.length ? <VideoGrid videos={spotlight} /> : <EmptyVideos />}
       </section>
 
-      {/* Category chips */}
+      {/* From your subscriptions */}
+      {subFeed.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-lg font-bold">From your subscriptions</h2>
+          <VideoGrid videos={subFeed} />
+        </section>
+      )}
+
+      {/* Category chips — real filters */}
       <div className="flex flex-wrap gap-2">
-        {categories.map((c, i) => (
-          <span key={c} className="chip" data-active={i === 0 ? "true" : "false"}>
-            {c}
-          </span>
+        <Link href="/" className="chip" data-active={activeCat === "" ? "true" : "false"}>All</Link>
+        {CATEGORIES.map((c) => (
+          <Link key={c.key} href={`/?cat=${c.key}`} className="chip" data-active={activeCat === c.key ? "true" : "false"}>
+            {c.icon} {c.label}
+          </Link>
         ))}
       </div>
 
       {/* Main feed */}
       <section>
-        <h2 className="mb-3 font-display text-lg font-bold">Recommended</h2>
-        {videos.length ? <VideoGrid videos={videos} /> : <EmptyVideos />}
+        <h2 className="mb-3 font-display text-lg font-bold">
+          {activeCat ? categoryByKey(activeCat).label : "Recommended"}
+        </h2>
+        {filtered.length ? <VideoGrid videos={filtered} /> : (
+          activeCat
+            ? <div className="rounded-xl px-4 py-6 text-sm" style={{ border: "1px solid var(--line)", color: "var(--muted)" }}>Nothing in {categoryByKey(activeCat).label} yet. <Link href="/" style={{ color: "var(--brand)" }}>Show everything</Link></div>
+            : <EmptyVideos />
+        )}
       </section>
     </div>
   );

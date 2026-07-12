@@ -4,8 +4,28 @@ export const dynamic = "force-dynamic";
 import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
-import { runtimeThreads } from "@/lib/runtimeStore";
+import { isBlockedBetween } from "@/lib/blocks";
+import { createNotification } from "@/lib/notify";
+import { runtimeNotifications, runtimeThreads } from "@/lib/runtimeStore";
 import { parseYouTubeId } from "@/lib/youtube";
+
+// One unread "new message" notification per conversation — a busy thread
+// shouldn't bury the bell.
+async function notifyRecipients(threadId, doc, fromHandle) {
+  const link = "/messages?c=" + threadId;
+  const recipients = (doc.memberHandles || []).filter((h) => h && h !== fromHandle);
+  const conn = await connectDB();
+  for (const toHandle of recipients) {
+    try {
+      if (conn) {
+        const Notification = (await import("@/models/Notification")).default;
+        const existing = await Notification.findOne({ toHandle, link, read: false }).select("_id").lean();
+        if (existing) continue;
+      } else if (runtimeNotifications.some((n) => n.toHandle === toHandle && n.link === link && !n.read)) continue;
+      await createNotification({ toHandle, kind: "reply", text: `@${fromHandle} sent you a message`, link });
+    } catch {}
+  }
+}
 
 function getLineId(line) {
   if (!line) return "";
@@ -60,6 +80,7 @@ export async function POST(request, { params }) {
     const ri = await loadThread(id, session);
     if (ri.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
     if (ri.doc.kind !== "group") return Response.json({ ok: false, error: "Only groups can invite members." }, { status: 400 });
+    if (await isBlockedBetween(session.handle, target)) return Response.json({ ok: false, error: "You can't invite this user." }, { status: 403 });
     const cap = ri.doc.capacity || 30;
     if ((ri.doc.memberHandles || []).includes(target)) return Response.json({ ok: false, error: "Already a member." }, { status: 400 });
     if ((ri.doc.memberHandles || []).length >= cap) return Response.json({ ok: false, error: `This group is full (${cap}).` }, { status: 400 });
@@ -81,6 +102,12 @@ export async function POST(request, { params }) {
   }
   const r = await loadThread(id, session);
   if (r.err) return Response.json({ ok: false, error: "not found" }, { status: 404 });
+  if (r.doc.kind === "dm") {
+    const other = (r.doc.memberHandles || []).find((h) => h !== session.handle);
+    if (other && (await isBlockedBetween(session.handle, other))) {
+      return Response.json({ ok: false, error: "You can't message this user." }, { status: 403 });
+    }
+  }
   if (r.conn) {
     r.doc.lines.push({ id: lineId, authorName: line.authorName, body: line.body, kind: line.kind, videoId: line.videoId, sticker: line.sticker, at: new Date() });
     // Sending to a deleted DM makes it visible again for its participants.
@@ -90,6 +117,7 @@ export async function POST(request, { params }) {
     r.doc.lines.push(line);
     if (r.doc.kind === "dm") r.doc.hiddenFor = [];
   }
+  notifyRecipients(id, r.doc, session.handle).catch(() => {});
   return Response.json({ ok: true, line, memberHandles: r.doc.memberHandles || [] });
 }
 

@@ -31,6 +31,11 @@ export async function POST(req) {
   if (conn) {
     const Video = (await import("@/models/Video")).default;
     await Video.updateOne({ slug }, { $push: { timestampReactions: reaction } });
+    if (session?.handle) {
+      // Feeds the "Moment Marker" viewer achievement.
+      const User = (await import("@/models/User")).default;
+      User.updateOne({ handle: session.handle }, { $inc: { reactionsCount: 1 } }).catch(() => {});
+    }
   } else {
     const arr = runtimeReactions.get(slug) || [];
     arr.push(reaction);
