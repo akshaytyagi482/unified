@@ -7,13 +7,14 @@
  */
 import "dotenv/config";
 import mongoose from "mongoose";
-import { users, videos, clubs, bounties, achievements } from "../lib/seedData.js";
+import { users, videos, bounties, achievements } from "../lib/seedData.js";
 import { CATEGORIES } from "../lib/categories.js";
 
 // Import models (they self-register on the mongoose instance).
+// NOTE: clubs are deliberately NOT seeded — only real, user-created clubs
+// should ever exist (and this script must never wipe them).
 import User from "../models/User.js";
 import Video from "../models/Video.js";
-import Club from "../models/Club.js";
 import Bounty from "../models/Bounty.js";
 import Achievement from "../models/Achievement.js";
 import Category from "../models/Category.js";
@@ -31,7 +32,6 @@ async function main() {
   await Promise.all([
     User.deleteMany({}),
     Video.deleteMany({}),
-    Club.deleteMany({}),
     Bounty.deleteMany({}),
     Achievement.deleteMany({}),
     Category.deleteMany({}),
@@ -48,13 +48,12 @@ async function main() {
   });
 
   await Video.insertMany(videoDocs);
-  await Club.insertMany(clubs);
   await Bounty.insertMany(bounties);
   await Achievement.insertMany(achievements);
   await Category.insertMany(CATEGORIES);
 
   console.log(
-    `✓ seeded: ${userDocs.length} users, ${videoDocs.length} videos, ${clubs.length} clubs, ${bounties.length} bounties, ${achievements.length} achievements, ${CATEGORIES.length} categories`
+    `✓ seeded: ${userDocs.length} users, ${videoDocs.length} videos, ${bounties.length} bounties, ${achievements.length} achievements, ${CATEGORIES.length} categories (clubs untouched)`
   );
   await mongoose.disconnect();
   process.exit(0);
