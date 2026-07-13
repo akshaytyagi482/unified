@@ -61,9 +61,29 @@ function listRuntime(session) {
 }
 
 export async function GET(req) {
+  const url = new URL(req.url);
+
+  // Public friends list for a profile page (?owner=handle) — same visibility
+  // as the profile's playlists/subscriptions per the concept. Public info only.
+  const owner = clean(url.searchParams.get("owner"));
+  if (owner) {
+    const ctx = await dbContext();
+    if (ctx) {
+      const u = await ctx.User.findOne({ handle: owner }).select("_id").lean();
+      if (!u) return Response.json({ ok: true, friends: [] });
+      const rows = await ctx.Friendship.find({ status: "accepted", $or: [{ requester: u._id }, { addressee: u._id }] }).lean();
+      const ids = rows.map((r) => (String(r.requester) === String(u._id) ? r.addressee : r.requester));
+      const users = await ctx.User.find({ _id: { $in: ids } }).select("handle name avatar").limit(100).lean();
+      return Response.json({ ok: true, friends: users.map(publicUser) });
+    }
+    const friends = runtimeFriendships
+      .filter((r) => r.status === "accepted" && (r.requester === owner || r.recipient === owner))
+      .map((r) => { const h = r.requester === owner ? r.recipient : r.requester; return { handle: h, name: h, avatar: "" }; });
+    return Response.json({ ok: true, friends });
+  }
+
   const session = await getSession();
   if (!session) return Response.json({ ok: false, error: "auth required" }, { status: 401 });
-  const url = new URL(req.url);
   const action = url.searchParams.get("action");
   const q = clean(url.searchParams.get("q"));
   const ctx = await dbContext();
