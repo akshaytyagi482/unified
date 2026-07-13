@@ -86,10 +86,22 @@ async function clearPresence(handle) {
   for (const p of presence.values()) if (p?.handle === handle) return;
   try { await redis.del(`presence:${handle}`); } catch {}
 }
+const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+function sanitizeVideo(video) {
+  if (!video || typeof video !== "object") return null;
+  const youtubeId = YT_ID_RE.test(String(video.youtubeId || "")) ? String(video.youtubeId) : "";
+  return {
+    youtubeId,
+    slug: String(video.slug || youtubeId || "").slice(0, 120),
+    title: String(video.title || "").slice(0, 140),
+    thumbnail: String(video.thumbnail || "").slice(0, 500),
+  };
+}
+
 async function savePartyState(partyId, party) {
   if (!redis) return;
   try {
-    await redis.set(`party:${partyId}`, JSON.stringify({ anchor: party.anchor, isPlaying: party.isPlaying, hostHandle: party.hostHandle, visibility: party.visibility, video: party.video, updatedAt: Date.now() }), "EX", 60 * 60 * 6);
+    await redis.set(`party:${partyId}`, JSON.stringify({ anchor: party.anchor, isPlaying: party.isPlaying, hostHandle: party.hostHandle, visibility: party.visibility, video: party.video, queue: party.queue || [], updatedAt: Date.now() }), "EX", 60 * 60 * 6);
   } catch {}
   publicUpsert(partyId, party);
 }
@@ -209,11 +221,8 @@ io.on("connection", (socket) => {
         hostHandle: member.handle,
         // Public listing requires a signed-in host — guests can't spam the rail.
         visibility: saved?.visibility || (visibility === "public" && !member.guest ? "public" : "private"),
-        video: saved?.video || {
-          slug: String(video?.slug || partyId).slice(0, 120),
-          title: String(video?.title || "").slice(0, 140),
-          thumbnail: String(video?.thumbnail || "").slice(0, 500),
-        },
+        video: saved?.video || sanitizeVideo({ ...video, slug: video?.slug || partyId }) || { slug: partyId, title: "", thumbnail: "", youtubeId: "" },
+        queue: saved?.queue || [],
         members: new Map(),
       });
     }
@@ -222,6 +231,48 @@ io.on("connection", (socket) => {
     broadcastParty(partyId, party);
     savePartyState(partyId, party);
     socket.emit("party:sync", { anchor: party.anchor, isPlaying: party.isPlaying });
+    // Late joiners need the party's current video (it may have advanced past
+    // the page they entered through) and the queue.
+    socket.emit("party:video", { video: party.video });
+    socket.emit("party:queue", { queue: party.queue || [] });
+  });
+
+  // ---------- Party playlist (host curates; playback advances for everyone) ----------
+  socket.on("party:queue-add", ({ partyId, video }) => {
+    const party = parties.get(partyId);
+    const requester = party?.members.get(socket.id);
+    if (!party || requester?.handle !== party.hostHandle) return;
+    if ((party.queue?.length || 0) >= 50) return;
+    const item = sanitizeVideo(video);
+    if (!item?.youtubeId) return;
+    item.id = "q" + Math.random().toString(36).slice(2, 10);
+    item.addedBy = requester.name || requester.handle;
+    party.queue = [...(party.queue || []), item];
+    io.to(partyId).emit("party:queue", { queue: party.queue });
+    savePartyState(partyId, party);
+  });
+  socket.on("party:queue-remove", ({ partyId, id }) => {
+    const party = parties.get(partyId);
+    const requester = party?.members.get(socket.id);
+    if (!party || requester?.handle !== party.hostHandle) return;
+    party.queue = (party.queue || []).filter((x) => x.id !== id);
+    io.to(partyId).emit("party:queue", { queue: party.queue });
+    savePartyState(partyId, party);
+  });
+  socket.on("party:play", ({ partyId, id }) => {
+    const party = parties.get(partyId);
+    const requester = party?.members.get(socket.id);
+    if (!party || requester?.handle !== party.hostHandle) return;
+    const item = (party.queue || []).find((x) => x.id === id);
+    if (!item) return;
+    party.queue = party.queue.filter((x) => x.id !== id);
+    party.video = item;
+    party.anchor = 0;
+    party.isPlaying = true;
+    io.to(partyId).emit("party:video", { video: party.video });
+    io.to(partyId).emit("party:queue", { queue: party.queue });
+    io.to(partyId).emit("party:sync", { anchor: 0, isPlaying: true });
+    savePartyState(partyId, party);
   });
   socket.on("party:leave", (partyId) => {
     socket.leave(partyId);

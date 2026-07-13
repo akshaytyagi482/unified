@@ -14,7 +14,8 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "media-src 'self' blob:",
-  "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
+  // 'self' lets the party dock embed the site's own watch page (?embed=1).
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
   "connect-src 'self' https://oauth2.googleapis.com https://openidconnect.googleapis.com ws: wss:",
   "form-action 'self'",
   "frame-ancestors 'self'",

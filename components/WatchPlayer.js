@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
+import { parseYouTubeId, ytThumb } from "@/lib/youtube";
 
 let ytReady = null;
 function loadYT() {
@@ -79,12 +80,35 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [guestDraft, setGuestDraft] = useState("");
   const [isPublic, setIsPublic] = useState(false); // host's choice: list the party?
   const isPublicRef = useRef(false);
+  const [queue, setQueue] = useState([]); // party playlist (host curates)
+  const [nowPlaying, setNowPlaying] = useState(null); // set when the party advances
+  const [queueDraft, setQueueDraft] = useState("");
+  const queueRef = useRef([]);
+  const isHostRef = useRef(false);
+  const socketRef = useRef(null);
+  const currentIdRef = useRef(video.youtubeId);
   const cap = 30;
   const myName = me?.name || me?.handle || guestName || "You";
   useEffect(() => { isPublicRef.current = isPublic; }, [isPublic]);
+  useEffect(() => { queueRef.current = queue; }, [queue]);
+  useEffect(() => { socketRef.current = socket; }, [socket]);
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
   useEffect(() => { meRef.current = me; }, [me]);
+  // Guests keep their nickname across pages (and inside the party dock's iframe).
+  useEffect(() => { try { const n = sessionStorage.getItem("youtoo-guest-name"); if (n) setGuestName(n); } catch {} }, []);
+  useEffect(() => { if (guestName) try { sessionStorage.setItem("youtoo-guest-name", guestName); } catch {} }, [guestName]);
+  // While a party is open, remember it so PartyDock keeps it running when the
+  // user navigates elsewhere. Only an explicit Leave (or a kick) clears it.
+  useEffect(() => {
+    if (!partyOpen) return;
+    try { sessionStorage.setItem("youtoo-active-party", JSON.stringify({ url: `${window.location.origin}/watch/${video.slug}?party=${encodeURIComponent(partyId)}` })); } catch {}
+  }, [partyOpen, partyId, video.slug]);
+  const endPartySession = () => {
+    try { sessionStorage.removeItem("youtoo-active-party"); } catch {}
+    // Inside the dock's iframe, tell the parent so the dock closes too.
+    try { if (window.self !== window.top) window.parent.postMessage({ type: "youtoo:party-left" }, window.location.origin); } catch {}
+  };
   useEffect(() => {
     if (window.self === window.top) return;
     document.body.dataset.partyEmbed = "true";
@@ -103,7 +127,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   }, [sharedParty, me]);
   useEffect(() => {
     partyOpenRef.current = partyOpen;
-    if (!partyOpen) { setConnected(false); setMembers(1); setRoster([]); setHostHandle(""); setChat([]); }
+    if (!partyOpen) { setConnected(false); setMembers(1); setRoster([]); setHostHandle(""); setChat([]); setQueue([]); setNowPlaying(null); }
   }, [partyOpen]);
   useEffect(() => {
     if (!me) return;
@@ -131,7 +155,14 @@ export default function WatchPlayer({ video, initialParty = "" }) {
             const S = window.YT.PlayerState;
             if (e.data === S.PLAYING) { playingRef.current = true; emitAnchor(true); }
             else if (e.data === S.PAUSED) { playingRef.current = false; emitAnchor(false); }
-            else if (e.data === S.ENDED) { playingRef.current = false; }
+            else if (e.data === S.ENDED) {
+              playingRef.current = false;
+              // Host advances the whole party to the next queued video.
+              const next = queueRef.current[0];
+              if (partyOpenRef.current && isHostRef.current && next && socketRef.current) {
+                socketRef.current.emit("party:play", { partyId, id: next.id });
+              }
+            }
           },
         },
       });
@@ -201,27 +232,39 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     };
     const onMembers = (n) => setMembers(typeof n === "number" ? n : 1);
     const onRoster = ({ hostHandle: host, members: rows }) => { setHostHandle(host || ""); setRoster(Array.isArray(rows) ? rows : []); setMembers(Array.isArray(rows) ? rows.length : 1); };
-    const onKicked = ({ partyId: kickedParty, by }) => { if (kickedParty === partyId) { fetch("/api/party/kicked", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ by, partyUrl: window.location.href }) }).catch(() => {}); setCopyNote("You were removed from this watch party."); setPartyOpen(false); } };
+    const onKicked = ({ partyId: kickedParty, by }) => { if (kickedParty === partyId) { fetch("/api/party/kicked", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ by, partyUrl: window.location.href }) }).catch(() => {}); setCopyNote("You were removed from this watch party."); setPartyOpen(false); endPartySession(); } };
     const onChat = (line) => setChat((c) => (line?.id && c.some((x) => x.id === line.id) ? c : [...c, line]));
     const onReaction = ({ videoSlug, reaction }) => {
       if (videoSlug !== partyId) return;
       if (reaction?.authorName && reaction.authorName === myName) return;
       setPins((p) => [...p, { id: "live" + Date.now() + Math.random(), t: reaction.t || 0, emoji: reaction.emoji || "📍", note: reaction.note || "", who: reaction.authorName || "friend" }]);
     };
+    // The party can move to a different video than the page was opened on.
+    const onVideo = ({ video: v }) => {
+      if (!v?.youtubeId || v.youtubeId === currentIdRef.current) return;
+      currentIdRef.current = v.youtubeId;
+      setNowPlaying(v);
+      applyingRemote.current = true;
+      try { playerRef.current?.loadVideoById?.(v.youtubeId); } catch {}
+      setTimeout(() => { applyingRemote.current = false; }, 600);
+    };
+    const onQueue = ({ queue: q }) => setQueue(Array.isArray(q) ? q : []);
     socket.on("party:sync", onSync);
     socket.on("party:members", onMembers);
     socket.on("party:roster", onRoster);
     socket.on("party:kicked", onKicked);
     socket.on("chat:message", onChat);
     socket.on("reaction:new", onReaction);
+    socket.on("party:video", onVideo);
+    socket.on("party:queue", onQueue);
     socket.emit("party:join", {
       partyId,
       user: { handle: me?.handle, name: myName },
       guestName: isGuest ? guestName : undefined,
       visibility: isPublicRef.current ? "public" : "private",
-      video: { slug: video.slug, title: video.title, thumbnail: video.thumbnail },
+      video: { slug: video.slug, title: video.title, thumbnail: video.thumbnail, youtubeId: video.youtubeId },
     });
-    return () => { socket.emit("party:leave", partyId); if (!isGuest) socket.emit("presence:watching", null); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("party:roster", onRoster); socket.off("party:kicked", onKicked); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); };
+    return () => { socket.emit("party:leave", partyId); if (!isGuest) socket.emit("presence:watching", null); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("party:roster", onRoster); socket.off("party:kicked", onKicked); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); socket.off("party:video", onVideo); socket.off("party:queue", onQueue); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, partyId, me, partyOpen, guestName]);
 
@@ -273,10 +316,27 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     setInviteHandle("");
     await sendInvite(created.id);
   };
-  const leaveParty = () => setPartyOpen(false);
+  const leaveParty = () => { setPartyOpen(false); endPartySession(); };
   const assignHost = (handle) => socket?.emit("party:host", { partyId, handle });
   const kickMember = (handle) => socket?.emit("party:kick", { partyId, handle });
   const isHost = Boolean(me?.handle && me.handle === hostHandle);
+  useEffect(() => { isHostRef.current = isHost; }, [isHost]);
+
+  const addToQueue = async () => {
+    const id = parseYouTubeId(queueDraft.trim());
+    if (!id) { setCopyNote("Paste a YouTube link or video id."); setTimeout(() => setCopyNote(""), 2500); return; }
+    setQueueDraft("");
+    // Best-effort metadata (works when the YouTube API key is set); the id
+    // alone is enough to play.
+    let meta = { title: "YouTube video", thumbnail: ytThumb(id), slug: id };
+    try {
+      const d = await fetch("/api/videos?slug=" + encodeURIComponent(id), { credentials: "same-origin" }).then((r) => r.json());
+      if (d?.video?.title) meta = { title: d.video.title, thumbnail: d.video.thumbnail || ytThumb(id), slug: d.video.slug || id };
+    } catch {}
+    socket?.emit("party:queue-add", { partyId, video: { youtubeId: id, ...meta } });
+  };
+  const playQueued = (item) => socket?.emit("party:play", { partyId, id: item.id });
+  const removeQueued = (item) => socket?.emit("party:queue-remove", { partyId, id: item.id });
 
   const pct = dur ? Math.min(100, (t / dur) * 100) : 0;
   const channelHref = video.channelId ? `/channel/${video.channelId}` : "#";
@@ -338,7 +398,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
         )}
 
         <div className="mt-4">
-          <h1 className="font-display text-xl font-bold leading-snug">{video.title}</h1>
+          <h1 className="font-display text-xl font-bold leading-snug">{nowPlaying?.title || video.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <Link href={channelHref}><Avatar src={video.channelAvatar} name={video.channelName} /></Link>
             <div className="min-w-0 flex-1"><Link href={channelHref} className="text-sm font-semibold">{video.channelName}</Link><div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{(video.views || 0).toLocaleString()} views</div></div>
@@ -378,6 +438,38 @@ export default function WatchPlayer({ video, initialParty = "" }) {
           {convos.length > 0 && <div className="mt-2 space-y-1">{convos.slice(0, 4).map((c) => <button key={c.id} onClick={() => sendInvite(c.id)} className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px]" style={{ background: "var(--panel-3)", color: "var(--ink)" }}>Send to {c.title}</button>)}</div>}
           {copyNote && <div className="mt-2 break-all text-[10px]" style={{ color: "var(--brand)" }}>{copyNote}</div>}
           <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : "local mode - run `npm run socket` for real sync"}</div>
+        </div>
+
+        <div className="card p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold" style={{ color: "var(--muted)" }}>Party playlist</h3>
+            <span className="font-mono text-[10px]" style={{ color: "var(--muted-2)" }}>{queue.length ? `${queue.length} queued` : "auto-plays next"}</span>
+          </div>
+          {isHost && (
+            <div className="mt-2 flex gap-2">
+              <input value={queueDraft} onChange={(e) => setQueueDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addToQueue()} placeholder="Paste a YouTube link to queue" className="field min-w-0 text-xs" />
+              <button onClick={addToQueue} className="btn-brand shrink-0 rounded-lg px-3 text-xs">Add</button>
+            </div>
+          )}
+          {nowPlaying?.title && <div className="mt-2 truncate text-[11px]" style={{ color: "var(--brand)" }}>▶ {nowPlaying.title}</div>}
+          <div className="mt-2 space-y-1.5">
+            {queue.length === 0 && <div className="text-[11px]" style={{ color: "var(--muted-2)" }}>{isHost ? "Queue videos and the party rolls on automatically." : "The host hasn't queued anything yet."}</div>}
+            {queue.map((q, i) => (
+              <div key={q.id} className="flex items-center gap-2 rounded-lg p-1.5" style={{ background: "var(--panel-3)" }}>
+                {q.thumbnail ? <img src={q.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[11px] font-semibold">{i + 1}. {q.title || "YouTube video"}</div>
+                  {q.addedBy && <div className="truncate font-mono text-[9px]" style={{ color: "var(--muted-2)" }}>added by {q.addedBy}</div>}
+                </div>
+                {isHost && (
+                  <span className="flex shrink-0 gap-1.5">
+                    <button onClick={() => playQueued(q)} className="text-[10px]" style={{ color: "var(--brand)" }} aria-label={`Play ${q.title || "video"} now`}>Play</button>
+                    <button onClick={() => removeQueued(q)} className="text-[10px]" style={{ color: "var(--coral)" }} aria-label={`Remove ${q.title || "video"} from queue`}>✕</button>
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="card flex h-80 flex-col p-4">
