@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
+import PartyStage from "@/components/PartyStage";
 import { parseYouTubeId, ytThumb } from "@/lib/youtube";
 
 let ytReady = null;
@@ -86,6 +87,8 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [queueResults, setQueueResults] = useState([]); // in-sidebar search results
   const [queueSearching, setQueueSearching] = useState(false);
   const [suggestions, setSuggestions] = useState([]); // member picks awaiting host approval
+  const [rating, setRating] = useState({ likes: 0, dislikes: 0, myRating: null });
+  const [theater, setTheater] = useState(false); // wide-player layout
   const queueRef = useRef([]);
   const isHostRef = useRef(false);
   const socketRef = useRef(null);
@@ -100,6 +103,27 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   useEffect(() => { meRef.current = me; }, [me]);
   // Guests keep their nickname across pages (and inside the party dock's iframe).
   useEffect(() => { try { const n = sessionStorage.getItem("youtoo-guest-name"); if (n) setGuestName(n); } catch {} }, []);
+  useEffect(() => { try { setTheater(localStorage.getItem("youtoo:theater") === "1"); } catch {} }, []);
+  useEffect(() => {
+    fetch("/api/rate?slug=" + encodeURIComponent(video.slug), { credentials: "same-origin" })
+      .then((r) => r.json()).then((d) => { if (d.ok) setRating({ likes: d.likes, dislikes: d.dislikes, myRating: d.myRating }); }).catch(() => {});
+  }, [video.slug]);
+  const rate = async (action) => {
+    if (!me?.handle) { window.location.href = "/login"; return; }
+    const d = await fetch("/api/rate", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ slug: video.slug, action, title: video.title, thumbnail: video.thumbnail }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok) setRating({ likes: d.likes, dislikes: d.dislikes, myRating: d.myRating });
+  };
+  const shareVideo = async () => {
+    const url = `${window.location.origin}/watch/${video.slug}`;
+    try {
+      if (navigator.share) { await navigator.share({ title: video.title, url }); return; }
+      await navigator.clipboard.writeText(url);
+      setCopyNote("Link copied."); setTimeout(() => setCopyNote(""), 2000);
+    } catch {}
+  };
+  const toggleTheater = () => {
+    setTheater((v) => { try { localStorage.setItem("youtoo:theater", v ? "0" : "1"); } catch {} return !v; });
+  };
   useEffect(() => { if (guestName) try { sessionStorage.setItem("youtoo-guest-name", guestName); } catch {} }, [guestName]);
   // While a party is open, remember it so PartyDock keeps it running when the
   // user navigates elsewhere. Only an explicit Leave (or a kick) clears it.
@@ -385,7 +409,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const channelHref = video.channelId ? `/channel/${video.channelId}` : "#";
 
   return (
-    <div className={`grid gap-6 ${partyOpen ? "lg:grid-cols-[1fr_320px]" : ""}`}>
+    <div className={`grid gap-6 ${partyOpen && !theater ? "lg:grid-cols-[1fr_320px]" : ""}`}>
       <div>
         <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>
           <div className="aspect-video w-full" style={{ filter: FILTERS[filter] }}><div ref={containerRef} className="h-full w-full" /></div>
@@ -396,7 +420,8 @@ export default function WatchPlayer({ video, initialParty = "" }) {
           <div className="mb-1 flex items-center gap-3 text-xs">
             <span className="rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>reactions</span>
             <span className="font-mono" style={{ color: "var(--muted)" }}>{clock(t)} / {clock(dur)}</span>
-            <button onClick={() => setPicker((p) => !p)} className="ml-auto rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>React here</button>
+            <button onClick={toggleTheater} className="ml-auto rounded-full px-2.5 py-1 text-[11px]" style={{ border: "1px solid var(--line-2)", color: theater ? "var(--brand)" : "var(--muted)" }} title="Theater mode">{theater ? "▭ Theater on" : "▭ Theater"}</button>
+            <button onClick={() => setPicker((p) => !p)} className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>React here</button>
           </div>
           <div onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seekTo(((e.clientX - r.left) / r.width) * (dur || 0)); }} className="relative mt-2 h-2 cursor-pointer rounded-full" style={{ background: "var(--panel-3)" }}>
             <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: "var(--brand)" }} />
@@ -442,10 +467,37 @@ export default function WatchPlayer({ video, initialParty = "" }) {
 
         <div className="mt-4">
           <h1 className="font-display text-xl font-bold leading-snug">{nowPlaying?.title || video.title}</h1>
+          {partyOpen && roster.length > 0 && (
+            <div className="mt-2 flex items-center gap-2.5">
+              <span className="flex -space-x-2">
+                {roster.slice(0, 5).map((m) => (
+                  <span key={m.handle} title={m.name || m.handle} className="grid h-7 w-7 place-items-center rounded-full text-[10px] font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)", border: "2px solid var(--bg)" }}>
+                    {(m.name || m.handle || "?").charAt(0).toUpperCase()}
+                  </span>
+                ))}
+                {roster.length > 5 && (
+                  <span className="grid h-7 w-7 place-items-center rounded-full text-[9px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)", border: "2px solid var(--bg)" }}>+{roster.length - 5}</span>
+                )}
+              </span>
+              <span className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>
+                {members} watching together{hostHandle ? <> · hosted by <span style={{ color: "var(--brand)" }}>@{hostHandle}</span></> : null}
+              </span>
+            </div>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <Link href={channelHref}><Avatar src={video.channelAvatar} name={video.channelName} /></Link>
             <div className="min-w-0 flex-1"><Link href={channelHref} className="text-sm font-semibold">{video.channelName}</Link><div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{(video.views || 0).toLocaleString()} views</div></div>
-            <div className="relative flex flex-wrap gap-2">
+            <div className="relative flex flex-wrap items-center gap-2">
+              <span className="flex overflow-hidden rounded-full" style={{ border: "1px solid var(--line-2)" }}>
+                <button onClick={() => rate("like")} className="px-3 py-1.5 text-xs font-semibold" style={{ color: rating.myRating === "like" ? "var(--brand)" : "var(--muted)" }} aria-label="Like this video">
+                  👍 {rating.likes ? rating.likes.toLocaleString() : ""}
+                </button>
+                <span aria-hidden style={{ width: 1, background: "var(--line-2)" }} />
+                <button onClick={() => rate("dislike")} className="px-3 py-1.5 text-xs font-semibold" style={{ color: rating.myRating === "dislike" ? "var(--coral)" : "var(--muted)" }} aria-label="Dislike this video">
+                  👎 {rating.dislikes ? rating.dislikes.toLocaleString() : ""}
+                </button>
+              </span>
+              <button onClick={shareVideo} className="rounded-full px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }} aria-label="Share this video">↗ Share</button>
               {me && <button onClick={() => setPlaylistOpen((v) => !v)} className="rounded-full px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Add to playlist</button>}
               <button onClick={toggleSubscribe} className={subscribed ? "rounded-full px-3 py-1.5 text-xs font-semibold" : "btn-brand rounded-full px-3 py-1.5 text-xs font-semibold"} style={subscribed ? { border: "1px solid var(--line-2)", color: "var(--muted)" } : undefined}>{subscribed ? "Subscribed" : "Subscribe"}</button>
               {playlistOpen && <div className="absolute right-0 top-9 z-20 w-56 overflow-hidden rounded-xl p-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)", boxShadow: "0 12px 40px rgba(0,0,0,.35)" }}>{playlists.length ? playlists.map((p) => <button key={p._id} onClick={() => addToPlaylist(p)} className="block w-full rounded-lg px-2 py-2 text-left text-xs hover:bg-white/5">{p.title}</button>) : <div className="px-2 py-2 text-xs" style={{ color: "var(--muted)" }}>Create a playlist from your profile first.</div>}</div>}
@@ -482,6 +534,8 @@ export default function WatchPlayer({ video, initialParty = "" }) {
           {copyNote && <div className="mt-2 break-all text-[10px]" style={{ color: "var(--brand)" }}>{copyNote}</div>}
           <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : "local mode - run `npm run socket` for real sync"}</div>
         </div>
+
+        <PartyStage socket={socket} partyId={partyId} connected={connected} />
 
         <div className="card p-4">
           <div className="flex items-center justify-between">

@@ -87,6 +87,6 @@ export default function PartyDock() {
       <button onClick={maximize} className="text-xs" style={{ color: "var(--brand)" }}>Maximize</button>
       <button onClick={leave} className="text-xs" style={{ color: "var(--coral)" }}>Leave</button>
     </div>
-    <iframe src={embedSrc} title="Watch party" className={expanded ? "h-[calc(100%-2.25rem)] w-full border-0" : "aspect-video w-full border-0"} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+    <iframe src={embedSrc} title="Watch party" className={expanded ? "h-[calc(100%-2.25rem)] w-full border-0" : "aspect-video w-full border-0"} allow="autoplay; encrypted-media; picture-in-picture; camera; microphone" allowFullScreen />
   </div>;
 }

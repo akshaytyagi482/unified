@@ -153,6 +153,10 @@ function removePartySocket(partyId, socketId) {
   const party = parties.get(partyId);
   if (!party) return;
   party.members.delete(socketId);
+  if (party.stage?.delete(socketId)) {
+    io.to(partyId).emit("rtc:peer-left", { sid: socketId });
+    io.to(partyId).emit("rtc:stage-count", { count: party.stage.size, cap: 8 });
+  }
   const members = partyRoster(party);
   if (!members.length) { parties.delete(partyId); publicRemove(partyId); return; }
   if (!members.some((user) => user.handle === party.hostHandle)) {
@@ -375,6 +379,41 @@ io.on("connection", (socket) => {
     party.isPlaying = isPlaying;
     socket.to(partyId).emit("party:sync", { anchor, isPlaying });
     savePartyState(partyId, party);
+  });
+
+  // ---------- Party stage: P2P cam/mic (server only relays signaling) ----------
+  // Media never touches this server — peers connect directly (WebRTC mesh).
+  // The stage is capped because each publisher uploads to every other peer.
+  const STAGE_CAP = 8;
+  const stageBroadcast = (partyId, party) => io.to(partyId).emit("rtc:stage-count", { count: party.stage?.size || 0, cap: STAGE_CAP });
+  const stageLeave = (partyId, sid) => {
+    const party = parties.get(partyId);
+    if (!party?.stage?.delete(sid)) return;
+    io.to(partyId).emit("rtc:peer-left", { sid });
+    stageBroadcast(partyId, party);
+  };
+  socket.on("rtc:join-stage", ({ partyId }) => {
+    const party = parties.get(partyId);
+    const member = party?.members.get(socket.id);
+    if (!party || !member) return;
+    if (!party.stage) party.stage = new Map();
+    if (!party.stage.has(socket.id) && party.stage.size >= STAGE_CAP) {
+      socket.emit("rtc:stage-full", { cap: STAGE_CAP });
+      return;
+    }
+    // The newcomer initiates offers to everyone already on stage.
+    const peers = [...party.stage.entries()].map(([sid, m]) => ({ sid, handle: m.handle, name: m.name }));
+    party.stage.set(socket.id, member);
+    socket.emit("rtc:peers", { peers });
+    socket.to(partyId).emit("rtc:peer-joined", { sid: socket.id, handle: member.handle, name: member.name });
+    stageBroadcast(partyId, party);
+  });
+  socket.on("rtc:leave-stage", ({ partyId }) => stageLeave(partyId, socket.id));
+  socket.on("rtc:signal", ({ partyId, to, data }) => {
+    const party = parties.get(partyId);
+    // Relay strictly between two current stage members of the same party.
+    if (!party?.stage?.has(socket.id) || !party.stage.has(to)) return;
+    io.to(to).emit("rtc:signal", { from: socket.id, data });
   });
 
   // ---------- Timestamp reactions ----------

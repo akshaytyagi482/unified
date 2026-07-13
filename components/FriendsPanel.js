@@ -134,6 +134,16 @@ export default function FriendsPanel({ startOpen = false }) {
 
           {incoming.length > 0 && <RequestList title="Incoming" rows={incoming} actions={[["accept", "Accept"], ["reject", "Reject"]]} onAct={act} />}
           {sent.length > 0 && <RequestList title="Sent" rows={sent} actions={[["revoke", "Revoke"]]} onAct={act} />}
+          <button
+            onClick={async () => {
+              const url = `${window.location.origin}/login?invite=${encodeURIComponent(me.handle)}`;
+              try { if (navigator.share) { await navigator.share({ title: "Join me on YouToo", url }); return; } await navigator.clipboard.writeText(url); setNote("Invite link copied — anyone who signs up with it becomes your friend."); } catch { setNote(url); }
+            }}
+            className="w-full rounded-lg py-1.5 text-xs font-semibold"
+            style={{ border: "1px dashed var(--line-2)", color: "var(--brand)" }}
+          >
+            🔗 Invite a friend to YouToo
+          </button>
           {note && <div className="text-[11px]" style={{ color: "var(--brand)" }}>{note}</div>}
         </div>
       )}

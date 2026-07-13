@@ -1,6 +1,6 @@
 import Link from "next/link";
 import VideoGrid from "@/components/VideoGrid";
-import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getRecentlyWatched, getSubscriptionFeed, getVideos } from "@/lib/data";
+import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getLikedByFriends, getRecentlyWatched, getSubscriptionFeed, getVideos } from "@/lib/data";
 import { listPublicParties } from "@/lib/redis";
 import { getSession } from "@/lib/auth";
 import { CATEGORIES, categoryByKey } from "@/lib/categories";
@@ -14,7 +14,7 @@ export default async function HomePage({ searchParams }) {
   const activeCat = categoryByKey(typeof sp?.cat === "string" ? sp.cat : "")?.key || "";
 
   const session = await getSession();
-  const [videos, liveParties, friendsWatching, subFeed, friendRecs, myStats, recentlyWatched] = await Promise.all([
+  const [videos, liveParties, friendsWatching, subFeed, friendRecs, myStats, recentlyWatched, likedByFriends] = await Promise.all([
     getVideos(),
     listPublicParties(),
     session ? getFriendsWatching(session.handle) : [],
@@ -22,6 +22,7 @@ export default async function HomePage({ searchParams }) {
     session ? getFriendRecommendations(session.handle) : [],
     session ? enrichAchievementStats({ handle: session.handle }) : null,
     session ? getRecentlyWatched(session.handle) : [],
+    session ? getLikedByFriends(session.handle) : [],
   ]);
   const needsFriends = Boolean(session && myStats && (myStats.friendsCount || 0) === 0);
 
@@ -136,6 +137,27 @@ export default async function HomePage({ searchParams }) {
         <section>
           <h2 className="mb-3 font-display text-lg font-bold">From your subscriptions</h2>
           <VideoGrid videos={subFeed} />
+        </section>
+      )}
+
+      {/* Videos your friends actually liked */}
+      {likedByFriends.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-lg font-bold">Liked by your friends</h2>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {likedByFriends.map((v) => (
+              <Link key={v.slug} href={`/watch/${v.slug}`} className="group w-44 shrink-0">
+                <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
+                  <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
+                    {v.thumbnail && <img src={v.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
+                    <span className="absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-mono text-[10px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>👍 {v.likedByFriends.length}</span>
+                  </div>
+                </div>
+                <div className="mt-1.5 line-clamp-2 text-xs font-semibold">{v.title}</div>
+                <div className="truncate font-mono text-[10px]" style={{ color: "var(--muted)" }}>liked by @{v.likedByFriends[0]}{v.likedByFriends.length > 1 ? ` +${v.likedByFriends.length - 1}` : ""}</div>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 
