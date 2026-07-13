@@ -172,6 +172,19 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
     return () => { delete document.body.dataset.partyEmbed; };
   }, []);
   useEffect(() => { if (sharedParty) setPartyOpen(true); }, [sharedParty]);
+
+  // Broadcast what I'm watching — party or not — so friends see the video
+  // (not just "online") and can jump in. Opt-out via the shareWatching toggle.
+  useEffect(() => {
+    if (!socket || !me?.handle || me?.shareWatching === false) return;
+    const announce = () => {
+      socket.emit("presence:hello", { handle: me.handle, name: me.name || me.handle });
+      socket.emit("presence:watching", partyOpen ? partyId : video.slug);
+    };
+    announce();
+    socket.on("connect", announce); // survive reconnects
+    return () => { socket.off("connect", announce); socket.emit("presence:watching", null); };
+  }, [socket, me, video.slug, partyOpen, partyId]);
   // Count joining someone's party once per party (feeds "Party Animal").
   useEffect(() => {
     if (!sharedParty || !me?.handle) return;
@@ -289,11 +302,8 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
     const isGuest = !me?.handle;
     if (isGuest && !guestName) { setConnected(false); return; } // waiting for a nickname
     setConnected(true);
-    if (!isGuest) {
-      socket.emit("presence:hello", { handle: me.handle, name: myName });
-      // Opt-in: only broadcast what I'm watching if the account allows it.
-      if (me?.shareWatching !== false) socket.emit("presence:watching", partyId);
-    }
+    // (watching-presence is broadcast by its own effect above)
+    if (!isGuest) socket.emit("presence:hello", { handle: me.handle, name: myName });
     socket.emit("video:join", partyId);
     socket.emit("chat:room", partyId);
 
@@ -345,7 +355,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
       visibility: isPublicRef.current ? "public" : "private",
       video: { slug: video.slug, title: video.title, thumbnail: video.thumbnail, youtubeId: video.youtubeId },
     });
-    return () => { socket.emit("party:leave", partyId); if (!isGuest) socket.emit("presence:watching", null); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("party:roster", onRoster); socket.off("party:kicked", onKicked); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); socket.off("party:video", onVideo); socket.off("party:queue", onQueue); socket.off("party:suggestions", onSuggestions); socket.off("party:full", onFull); };
+    return () => { socket.emit("party:leave", partyId); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("party:roster", onRoster); socket.off("party:kicked", onKicked); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); socket.off("party:video", onVideo); socket.off("party:queue", onQueue); socket.off("party:suggestions", onSuggestions); socket.off("party:full", onFull); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, partyId, me, partyOpen, guestName]);
 

@@ -223,8 +223,8 @@ export default function ProfileView({ user, achievements, videos = [], presence 
         </div>
       </div>
 
-      <div className="flex gap-2 border-b pb-2" style={{ borderColor: "var(--line)" }}>
-        {tabs.map((t) => <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
+      <div className="flex gap-2 overflow-x-auto border-b pb-2" style={{ borderColor: "var(--line)" }}>
+        {tabs.map((t) => <button key={t} onClick={() => setTab(t)} className="shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
       </div>
 
       {tab === "Overview" && (
