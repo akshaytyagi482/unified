@@ -36,6 +36,6 @@ export async function GET() {
   const presence = await listPresence(handles);
   const roster = handles
     .filter((h) => presence[h])
-    .map((h) => ({ handle: h, presence: presence[h].presence || "online", watching: presence[h].watching || null }));
+    .map((h) => ({ handle: h, presence: presence[h].presence || "online", watching: presence[h].watching || null, party: presence[h].party || null }));
   return Response.json({ ok: true, online: roster.length, roster });
 }

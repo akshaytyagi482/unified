@@ -75,7 +75,7 @@ async function mirrorPresence(user) {
   try {
     await redis.set(
       `presence:${user.handle}`,
-      JSON.stringify({ handle: user.handle, name: user.name || user.handle, presence: user.presence || "online", watching: user.watching || null, ts: Date.now() }),
+      JSON.stringify({ handle: user.handle, name: user.name || user.handle, presence: user.presence || "online", watching: user.watching || null, party: user.party || null, ts: Date.now() }),
       "EX", 45
     );
   } catch {}
@@ -204,14 +204,18 @@ io.on("connection", (socket) => {
     mirrorPresence(presence.get(socket.id));
     io.emit("presence:update", Array.from(presence.values()));
   });
-  socket.on("presence:watching", (videoSlug) => {
+  // Accepts a plain slug (legacy) or { slug, party } — party set only when the
+  // friend is in an actual watch party, so UIs can offer "Join" vs "Watch".
+  socket.on("presence:watching", (data) => {
     const p = presence.get(socket.id);
-    if (p) {
-      p.presence = videoSlug ? "watching" : "online";
-      p.watching = videoSlug || null;
-      mirrorPresence(p);
-      io.emit("presence:update", Array.from(presence.values()));
-    }
+    if (!p) return;
+    const slug = typeof data === "string" ? data : data?.slug || null;
+    const party = data && typeof data === "object" ? String(data.party || "").slice(0, 120) || null : null;
+    p.presence = slug ? "watching" : "online";
+    p.watching = slug ? String(slug).slice(0, 120) : null;
+    p.party = slug ? party : null;
+    mirrorPresence(p);
+    io.emit("presence:update", Array.from(presence.values()));
   });
 
   // ---------- Watch parties (shared anchor only; personal settings stay local) ----------

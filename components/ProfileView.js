@@ -42,7 +42,8 @@ export default function ProfileView({ user, achievements, videos = [], presence 
   const tabs = ["Overview", "Friends", ...TABS, ...(userVideos.length ? ["Videos"] : []), ...(isMe ? ["History"] : [])];
 
   const presenceState = presence?.presence === "watching" ? "watching" : presence ? "online" : "offline";
-  const presenceLabel = presenceState === "watching" ? "Watching now" : presenceState === "online" ? "Online" : "Offline";
+  const inParty = presenceState === "watching" && Boolean(presence?.party);
+  const presenceLabel = inParty ? "In a watch party" : presenceState === "watching" ? "Watching now" : presenceState === "online" ? "Online" : "Offline";
   const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : null;
 
   const [history, setHistory] = useState([]);
@@ -172,7 +173,9 @@ export default function ProfileView({ user, achievements, videos = [], presence 
               <span className={`presence-dot presence-${presenceState}`} /> {presenceLabel}
             </span>
             {presenceState === "watching" && presence?.watching && !isMe && (
-              <Link href={`/watch/${encodeURIComponent(presence.watching)}?party=${encodeURIComponent(presence.watching)}`} className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</Link>
+              inParty
+                ? <Link href={`/watch/${encodeURIComponent(presence.watching)}?party=${encodeURIComponent(presence.party)}`} className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</Link>
+                : <Link href={`/watch/${encodeURIComponent(presence.watching)}`} className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ border: "1px solid var(--brand)", color: "var(--brand)" }}>Watch</Link>
             )}
             {joined && <span>· 📅 Joined {joined}</span>}
           </div>

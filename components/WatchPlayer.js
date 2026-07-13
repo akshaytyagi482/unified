@@ -179,7 +179,9 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
     if (!socket || !me?.handle || me?.shareWatching === false) return;
     const announce = () => {
       socket.emit("presence:hello", { handle: me.handle, name: me.name || me.handle });
-      socket.emit("presence:watching", partyOpen ? partyId : video.slug);
+      // party set only when an actual party is open — friends see "Watch"
+      // (tag along on the same video) vs "Join" (enter the party).
+      socket.emit("presence:watching", { slug: video.slug, party: partyOpen ? partyId : null });
     };
     announce();
     socket.on("connect", announce); // survive reconnects
