@@ -42,7 +42,7 @@ function Avatar({ src, name, size = "h-10 w-10" }) {
   return src ? <img src={src} alt="" className={`${size} rounded-full object-cover`} /> : <span className={`grid ${size} place-items-center rounded-full text-sm font-bold`} style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(name || "?").charAt(0).toUpperCase()}</span>;
 }
 
-export default function WatchPlayer({ video, initialParty = "" }) {
+export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   const socket = useSocket();
   const sharedParty = String(initialParty || "").trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
   const partyId = sharedParty || video.slug;
@@ -56,7 +56,6 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [me, setMe] = useState(null);
   const meRef = useRef(null);
   const watchedRef = useRef(0); // seconds of real playback not yet reported
-  const historySent = useRef(false); // video details ride the first heartbeat
   const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty));
   const [ready, setReady] = useState(false);
   const [t, setT] = useState(0);
@@ -168,14 +167,14 @@ export default function WatchPlayer({ video, initialParty = "" }) {
 
   useEffect(() => {
     let poll, cancelled = false;
-    historySent.current = false;
     loadYT().then((YT) => {
       if (cancelled || !YT || !containerRef.current) return;
       const player = new YT.Player(containerRef.current, {
         width: "100%",
         height: "100%",
         videoId: video.youtubeId,
-        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 1, origin: window.location.origin },
+        // startAt = resume point from watch history; party sync overrides it.
+        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 1, origin: window.location.origin, ...(startAt > 0 && !sharedParty ? { start: Math.floor(startAt) } : {}) },
         events: {
           onReady: () => { setReady(true); const d = player.getDuration && player.getDuration(); if (d) setDur(d); },
           onStateChange: (e) => {
@@ -206,8 +205,15 @@ export default function WatchPlayer({ video, initialParty = "" }) {
           if (watchedRef.current >= 30) {
             const seconds = Math.round(watchedRef.current);
             watchedRef.current = 0;
-            const payload = { seconds, category: video.category || "", inParty: partyOpenRef.current };
-            if (!historySent.current) { historySent.current = true; payload.video = { slug: video.slug, title: video.title, thumbnail: video.thumbnail }; }
+            const payload = {
+              seconds,
+              category: video.category || "",
+              inParty: partyOpenRef.current,
+              // History entry rides every heartbeat: keeps resume point fresh.
+              video: { slug: video.slug, title: video.title, thumbnail: video.thumbnail },
+              position: Math.round(ct),
+              duration: Math.round(d || 0),
+            };
             fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(payload) }).catch(() => {});
           }
         }
@@ -219,7 +225,12 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     return () => {
       cancelled = true; if (poll) clearInterval(poll);
       if (watchedRef.current >= 5 && meRef.current?.handle && navigator.sendBeacon) {
-        try { navigator.sendBeacon("/api/watch/progress", new Blob([JSON.stringify({ seconds: Math.round(watchedRef.current) })], { type: "application/json" })); } catch {}
+        try {
+          const p = playerRef.current;
+          const pos = p?.getCurrentTime ? Math.round(p.getCurrentTime()) : 0;
+          const d = p?.getDuration ? Math.round(p.getDuration()) : 0;
+          navigator.sendBeacon("/api/watch/progress", new Blob([JSON.stringify({ seconds: Math.round(watchedRef.current), video: { slug: video.slug, title: video.title, thumbnail: video.thumbnail }, position: pos, duration: d })], { type: "application/json" }));
+        } catch {}
       }
       watchedRef.current = 0;
       const p = playerRef.current; try { p && p.destroy && p.destroy(); } catch {} playerRef.current = null;

@@ -37,6 +37,7 @@ export default async function WatchPage({ params, searchParams }) {
   const sp = await searchParams;
   const party = typeof sp?.party === "string" ? sp.party : "";
   const embed = sp?.embed === "1";
+  const startAt = Math.max(0, parseInt(sp?.t, 10) || 0);
   const [video, all] = await Promise.all([getVideoBySlug(id), getVideos()]);
   if (!video) notFound();
   if (!embed) bumpViews(id).catch(() => {});
@@ -79,7 +80,7 @@ export default async function WatchPage({ params, searchParams }) {
     ],
   };
 
-  if (embed) return <WatchPlayer video={video} initialParty={party} />;
+  if (embed) return <WatchPlayer video={video} initialParty={party} startAt={startAt} />;
 
   return (
     <div className="space-y-8">
@@ -87,7 +88,7 @@ export default async function WatchPage({ params, searchParams }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <WatchPlayer video={video} initialParty={party} />
+      <WatchPlayer video={video} initialParty={party} startAt={startAt} />
 
       <Comments slug={video.slug} />
 

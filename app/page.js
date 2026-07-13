@@ -113,21 +113,27 @@ export default async function HomePage({ searchParams }) {
         {spotlight.length ? <VideoGrid videos={spotlight} /> : <EmptyVideos />}
       </section>
 
-      {/* Continue watching — straight from your history */}
+      {/* Continue watching — resumes where you left off */}
       {recentlyWatched.length > 0 && (
         <section>
           <h2 className="mb-3 font-display text-lg font-bold">Continue watching</h2>
           <div className="flex gap-3 overflow-x-auto pb-2">
-            {recentlyWatched.map((h) => (
-              <Link key={h.slug + h.at} href={`/watch/${h.slug}`} className="group w-44 shrink-0">
-                <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
-                  <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
-                    {h.thumbnail && <img src={h.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
+            {recentlyWatched.map((h) => {
+              const pct = h.duration && h.position ? Math.min(100, Math.round((h.position / h.duration) * 100)) : 0;
+              const resume = pct > 0 && pct < 95 ? `?t=${h.position}` : "";
+              return (
+                <Link key={h.slug + h.at} href={`/watch/${h.slug}${resume}`} className="group w-44 shrink-0">
+                  <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
+                    <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
+                      {h.thumbnail && <img src={h.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
+                      {pct > 0 && <span className="absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-mono text-[10px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>{pct}%</span>}
+                      {pct > 0 && <div className="absolute bottom-0 left-0 h-1" style={{ width: `${pct}%`, background: "var(--brand)" }} />}
+                    </div>
                   </div>
-                </div>
-                <div className="mt-1.5 line-clamp-2 text-xs font-semibold">{h.title || h.slug}</div>
-              </Link>
-            ))}
+                  <div className="mt-1.5 line-clamp-2 text-xs font-semibold">{h.title || h.slug}</div>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

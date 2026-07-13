@@ -22,6 +22,26 @@ export default function FriendsPanel({ startOpen = false }) {
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [note, setNote] = useState("");
+  const [videoMeta, setVideoMeta] = useState({}); // slug -> {title, thumbnail}
+
+  // The mockup's best idea: show WHAT each friend is watching, not just that
+  // they are. Fetch metadata for the videos behind friends' presence.
+  useEffect(() => {
+    const slugs = [...new Set(friends.map((f) => f.watching).filter(Boolean))].filter((s) => !(s in videoMeta)).slice(0, 6);
+    if (!slugs.length) return;
+    let alive = true;
+    (async () => {
+      const entries = await Promise.all(slugs.map(async (slug) => {
+        try {
+          const d = await fetch("/api/videos?slug=" + encodeURIComponent(slug), { credentials: "same-origin" }).then((r) => r.json());
+          return [slug, d?.video ? { title: d.video.title, thumbnail: d.video.thumbnail } : null];
+        } catch { return [slug, null]; }
+      }));
+      if (alive) setVideoMeta((m) => ({ ...m, ...Object.fromEntries(entries) }));
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [friends]);
 
   async function load() {
     const d = await fetch("/api/friends", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
@@ -152,8 +172,8 @@ export default function FriendsPanel({ startOpen = false }) {
         <p className="px-1 text-sm" style={{ color: "var(--muted)" }}>No friends yet.</p>
       ) : (
         <div className="space-y-5">
-          <FriendSection title="Online" rows={online} />
-          <FriendSection title="Offline" rows={offline} />
+          <FriendSection title="Online" rows={online} videoMeta={videoMeta} />
+          <FriendSection title="Offline" rows={offline} videoMeta={videoMeta} />
         </div>
       )}
     </>
@@ -178,35 +198,44 @@ function RequestList({ title, rows, actions, onAct }) {
   );
 }
 
-function FriendSection({ title, rows }) {
+function FriendSection({ title, rows, videoMeta }) {
   if (!rows.length) return null;
   return (
     <section>
       <div className="mb-2 px-1 font-mono text-[11px]" style={{ color: "var(--brand)" }}>{title}</div>
       <div className="space-y-1.5">
-        {rows.map((p) => <FriendRow key={p.handle} person={p} />)}
+        {rows.map((p) => <FriendRow key={p.handle} person={p} videoMeta={videoMeta} />)}
       </div>
     </section>
   );
 }
 
-function FriendRow({ person }) {
+function FriendRow({ person, videoMeta }) {
   const presence = person.presence || "offline";
   // The concept's signature move: see a friend watching -> jump in with one tap.
   const joinHref = presence === "watching" && person.watching
     ? `/watch/${encodeURIComponent(person.watching)}?party=${encodeURIComponent(person.watching)}`
     : null;
+  const meta = joinHref ? videoMeta?.[person.watching] : null;
   return (
-    <div className="flex items-center gap-3 rounded-xl px-2 py-2" style={{ background: presence === "watching" ? "var(--panel-2)" : "transparent" }}>
-      <Link href={`/u/${person.handle}`} className="relative">
-        <Avatar user={person} className="h-9 w-9" />
-        <span className={`presence-dot presence-${presence} absolute -bottom-0.5 -right-0.5`} style={{ outline: "2px solid var(--bg)" }} />
-      </Link>
-      <div className="min-w-0 flex-1">
-        <Link href={`/u/${person.handle}`} className="block truncate text-sm font-medium">{person.name || person.handle}</Link>
-        <div className="truncate text-[11px]" style={{ color: "var(--muted)" }}>{label[presence]}</div>
+    <div className="rounded-xl px-2 py-2" style={{ background: presence === "watching" ? "var(--panel-2)" : "transparent" }}>
+      <div className="flex items-center gap-3">
+        <Link href={`/u/${person.handle}`} className="relative">
+          <Avatar user={person} className="h-9 w-9" />
+          <span className={`presence-dot presence-${presence} absolute -bottom-0.5 -right-0.5`} style={{ outline: "2px solid var(--bg)" }} />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <Link href={`/u/${person.handle}`} className="block truncate text-sm font-medium">{person.name || person.handle}</Link>
+          <div className="truncate text-[11px]" style={{ color: "var(--muted)" }}>{label[presence]}</div>
+        </div>
+        {joinHref && <Link href={joinHref} className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</Link>}
       </div>
-      {joinHref && <Link href={joinHref} className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</Link>}
+      {joinHref && meta && (
+        <Link href={joinHref} className="mt-2 flex items-center gap-2 rounded-lg p-1.5 hover:bg-white/5" style={{ background: "var(--panel-3)" }}>
+          {meta.thumbnail ? <img src={meta.thumbnail} alt="" className="h-9 w-16 shrink-0 rounded object-cover" /> : <span className="grid h-9 w-16 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
+          <span className="line-clamp-2 min-w-0 flex-1 text-[11px] leading-tight" style={{ color: "var(--ink)" }}>{meta.title}</span>
+        </Link>
+      )}
     </div>
   );
 }
