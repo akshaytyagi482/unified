@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useMessageUnread } from "@/lib/useMessageUnread";
+import { PartyPopper, Users, Target, Tv, ThumbsUp, History, Trophy, Clapperboard, Palette, MessageSquare } from "lucide-react";
 
 const items = [
   { href: "/", label: "Home" },
@@ -13,16 +14,16 @@ const items = [
 
 // Everything else lives in the More sheet — mobile gets the full site.
 const MORE = [
-  { href: "/parties", label: "Watch Parties", icon: "🎪" },
-  { href: "/clubs", label: "Channel Clubs", icon: "👥" },
-  { href: "/bounties", label: "Bounty Board", icon: "🎯" },
-  { href: "/subscriptions", label: "Subscriptions", icon: "📺" },
-  { href: "/liked", label: "Liked Videos", icon: "👍" },
-  { href: "/history", label: "History", icon: "🕘" },
-  { href: "/achievements", label: "Achievements", icon: "🏆" },
-  { href: "/studio", label: "Creator Studio", icon: "🎬" },
-  { href: "/customize", label: "Customize", icon: "🎨" },
-  { href: "/feedback", label: "Feedback", icon: "💬" },
+  { href: "/parties", label: "Watch Parties", icon: PartyPopper },
+  { href: "/clubs", label: "Channel Clubs", icon: Users },
+  { href: "/bounties", label: "Bounty Board", icon: Target },
+  { href: "/subscriptions", label: "Subscriptions", icon: Tv },
+  { href: "/liked", label: "Liked Videos", icon: ThumbsUp },
+  { href: "/history", label: "History", icon: History },
+  { href: "/achievements", label: "Achievements", icon: Trophy },
+  { href: "/studio", label: "Creator Studio", icon: Clapperboard },
+  { href: "/customize", label: "Customize", icon: Palette },
+  { href: "/feedback", label: "Feedback", icon: MessageSquare },
 ];
 
 function Icon({ href, active }) {
@@ -64,7 +65,7 @@ export default function MobileNav() {
                 const active = path.startsWith(m.href);
                 return (
                   <Link key={m.href} href={m.href} className="flex flex-col items-center gap-1.5 rounded-xl px-1 py-2.5 text-center" style={{ background: active ? "var(--panel-2)" : "var(--panel-3)", border: active ? "1px solid var(--brand)" : "1px solid transparent" }}>
-                    <span className="text-xl" aria-hidden>{m.icon}</span>
+                    <m.icon size={20} aria-hidden style={{ color: active ? "var(--brand)" : "var(--ink)" }} />
                     <span className="text-[10px] font-medium leading-tight" style={{ color: active ? "var(--brand)" : "var(--ink)" }}>{m.label}</span>
                   </Link>
                 );

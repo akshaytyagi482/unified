@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
 import PartyStage from "@/components/PartyStage";
 import { parseYouTubeId, ytThumb } from "@/lib/youtube";
+import { PartyPopper, ThumbsUp, ThumbsDown, Share2, Play, Hand, Check, ChevronUp, ChevronDown, RectangleHorizontal } from "lucide-react";
 
 let ytReady = null;
 function loadYT() {
@@ -116,6 +117,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   const [suggestions, setSuggestions] = useState([]); // member picks awaiting host approval
   const [rating, setRating] = useState({ likes: 0, dislikes: 0, myRating: null });
   const [theater, setTheater] = useState(false); // wide-player layout
+  const [peopleOpen, setPeopleOpen] = useState(true); // party member list collapsed/expanded
   const [myFriends, setMyFriends] = useState([]); // presence-annotated
   const [waved, setWaved] = useState({}); // handle -> true after waving
   const [descOpen, setDescOpen] = useState(false);
@@ -134,6 +136,10 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   // Guests keep their nickname across pages (and inside the party dock's iframe).
   useEffect(() => { try { const n = sessionStorage.getItem("youtoo-guest-name"); if (n) setGuestName(n); } catch {} }, []);
   useEffect(() => { try { setTheater(localStorage.getItem("youtoo:theater") === "1"); } catch {} }, []);
+  useEffect(() => { try { if (localStorage.getItem("youtoo:party-people") === "0") setPeopleOpen(false); } catch {} }, []);
+  const togglePeople = () => {
+    setPeopleOpen((v) => { try { localStorage.setItem("youtoo:party-people", v ? "0" : "1"); } catch {} return !v; });
+  };
   useEffect(() => {
     fetch("/api/rate?slug=" + encodeURIComponent(video.slug), { credentials: "same-origin" })
       .then((r) => r.json()).then((d) => { if (d.ok) setRating({ likes: d.likes, dislikes: d.dislikes, myRating: d.myRating }); }).catch(() => {});
@@ -482,7 +488,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
           <div className="mb-1 flex items-center gap-3 text-xs">
             <span className="rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>reactions</span>
             <span className="font-mono" style={{ color: "var(--muted)" }}>{clock(t)} / {clock(dur)}</span>
-            <button onClick={toggleTheater} className="ml-auto rounded-full px-2.5 py-1 text-[11px]" style={{ border: "1px solid var(--line-2)", color: theater ? "var(--brand)" : "var(--muted)" }} title="Theater mode">{theater ? "▭ Theater on" : "▭ Theater"}</button>
+            <button onClick={toggleTheater} className="ml-auto rounded-full px-2.5 py-1 text-[11px]" style={{ border: "1px solid var(--line-2)", color: theater ? "var(--brand)" : "var(--muted)" }} title="Theater mode"><span className="inline-flex items-center gap-1"><RectangleHorizontal size={12} aria-hidden /> {theater ? "Theater on" : "Theater"}</span></button>
             <button onClick={() => setPicker((p) => !p)} className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>React here</button>
           </div>
           <div onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seekTo(((e.clientX - r.left) / r.width) * (dur || 0)); }} className="relative mt-2 h-2 cursor-pointer rounded-full" style={{ background: "var(--panel-3)" }}>
@@ -538,7 +544,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
                   {friendsOnline.length > 4 && <span className="grid h-8 w-8 place-items-center rounded-full text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)", border: "2px solid var(--bg)" }}>+{friendsOnline.length - 4}</span>}
                 </span>
               )}
-              <button onClick={() => { setPartyOpen(true); if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {}); }} className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm">Start Party 🎉</button>
+              <button onClick={() => { setPartyOpen(true); if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {}); }} className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm"><span className="inline-flex items-center gap-2"><PartyPopper size={16} aria-hidden /> Start Party</span></button>
             </div>
           </div>
         )}
@@ -552,8 +558,8 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
                   <span className="presence-dot presence-watching" />
                   <Link href={`/u/${f.handle}`} className="font-semibold">{f.name || f.handle}</Link>
                   <span style={{ color: "var(--muted)" }}>is watching too</span>
-                  <button onClick={() => wave(f)} disabled={waved[f.handle]} title={`Wave at ${f.name || f.handle}`} aria-label={`Wave at ${f.name || f.handle}`} className="rounded-full px-1.5 disabled:opacity-60" style={{ background: "var(--panel-3)" }}>
-                    {waved[f.handle] ? "✓ 👋" : "👋"}
+                  <button onClick={() => wave(f)} disabled={waved[f.handle]} title={`Wave at ${f.name || f.handle}`} aria-label={`Wave at ${f.name || f.handle}`} className="inline-flex items-center rounded-full px-1.5 py-0.5 disabled:opacity-60" style={{ background: "var(--panel-3)" }}>
+                    {waved[f.handle] ? <Check size={13} aria-hidden /> : <Hand size={13} aria-hidden />}
                   </button>
                 </span>
               ))}
@@ -582,14 +588,14 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
             <div className="relative flex flex-wrap items-center gap-2">
               <span className="flex overflow-hidden rounded-full" style={{ border: "1px solid var(--line-2)" }}>
                 <button onClick={() => rate("like")} className="px-3 py-1.5 text-xs font-semibold" style={{ color: rating.myRating === "like" ? "var(--brand)" : "var(--muted)" }} aria-label="Like this video">
-                  👍 {rating.likes ? rating.likes.toLocaleString() : ""}
+                  <span className="inline-flex items-center gap-1.5"><ThumbsUp size={14} aria-hidden /> {rating.likes ? rating.likes.toLocaleString() : ""}</span>
                 </button>
                 <span aria-hidden style={{ width: 1, background: "var(--line-2)" }} />
                 <button onClick={() => rate("dislike")} className="px-3 py-1.5 text-xs font-semibold" style={{ color: rating.myRating === "dislike" ? "var(--coral)" : "var(--muted)" }} aria-label="Dislike this video">
-                  👎 {rating.dislikes ? rating.dislikes.toLocaleString() : ""}
+                  <span className="inline-flex items-center gap-1.5"><ThumbsDown size={14} aria-hidden /> {rating.dislikes ? rating.dislikes.toLocaleString() : ""}</span>
                 </button>
               </span>
-              <button onClick={shareVideo} className="rounded-full px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }} aria-label="Share this video">↗ Share</button>
+              <button onClick={shareVideo} className="rounded-full px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }} aria-label="Share this video"><span className="inline-flex items-center gap-1.5"><Share2 size={13} aria-hidden /> Share</span></button>
               {me && <button onClick={() => setPlaylistOpen((v) => !v)} className="rounded-full px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Add to playlist</button>}
               <button onClick={toggleSubscribe} className={subscribed ? "rounded-full px-3 py-1.5 text-xs font-semibold" : "btn-brand rounded-full px-3 py-1.5 text-xs font-semibold"} style={subscribed ? { border: "1px solid var(--line-2)", color: "var(--muted)" } : undefined}>{subscribed ? "Subscribed" : "Subscribe"}</button>
               {playlistOpen && <div className="absolute right-0 top-9 z-20 w-56 overflow-hidden rounded-xl p-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)", boxShadow: "0 12px 40px rgba(0,0,0,.35)" }}>{playlists.length ? playlists.map((p) => <button key={p._id} onClick={() => addToPlaylist(p)} className="block w-full rounded-lg px-2 py-2 text-left text-xs hover:bg-white/5">{p.title}</button>) : <div className="px-2 py-2 text-xs" style={{ color: "var(--muted)" }}>Create a playlist from your profile first.</div>}</div>}
@@ -617,9 +623,17 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
 
       {partyOpen && <div className="space-y-4">
         <div className="card p-4">
-          <div className="flex items-center justify-between"><h2 className="font-display text-sm font-bold">Watch Party</h2><div className="flex items-center gap-2"><span className="font-mono text-[11px]" style={{ color: "var(--brand)" }}>{members}/{cap}</span><button onClick={leaveParty} className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>Leave</button></div></div>
+          <div className="flex items-center justify-between">
+            <button onClick={togglePeople} className="flex min-w-0 items-center gap-1.5" aria-expanded={peopleOpen} aria-label={peopleOpen ? "Collapse party members" : "Expand party members"}>
+              <h2 className="font-display text-sm font-bold">Watch Party</h2>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 transition-transform" style={{ transform: peopleOpen ? "none" : "rotate(-90deg)" }} aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+            <div className="flex items-center gap-2"><span className="font-mono text-[11px]" style={{ color: "var(--brand)" }}>{members}/{cap}</span><button onClick={leaveParty} className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>Leave</button></div>
+          </div>
+          {peopleOpen && <>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--panel-3)" }}><div className="h-full rounded-full" style={{ width: `${(members / cap) * 100}%`, background: "var(--brand)" }} /></div>
           <p className="mt-3 text-[11px]" style={{ color: "var(--muted)" }}>Everyone watches together. Play, pause and seek stay in sync.</p>
+          </>}
           {!me && !guestName && (
             <div className="mt-3 space-y-2 rounded-xl p-3" style={{ background: "var(--panel-3)" }}>
               <div className="text-xs font-semibold">Pick a nickname to join</div>
@@ -632,6 +646,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
               </p>
             </div>
           )}
+          {peopleOpen && <>
           <div className="mt-3 space-y-1.5">
             <div className="text-[11px] font-semibold" style={{ color: "var(--muted)" }}>People in this party</div>
             {(roster.length ? roster : (me ? [{ handle: me.handle, name: myName }] : [])).map((member) => <div key={member.handle} className="flex items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: "var(--panel-3)" }}><span className="grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold" style={{ background: "var(--panel-2)", color: "var(--brand)" }}>{(member.name || member.handle || "?").charAt(0).toUpperCase()}</span><span className="min-w-0 flex-1 truncate text-[11px]">{member.name || member.handle}{member.handle === hostHandle && <span className="ml-1" style={{ color: "var(--brand)" }}>host</span>}</span>{isHost && member.handle !== me?.handle && <span className="flex gap-1"><button onClick={() => assignHost(member.handle)} className="text-[10px]" style={{ color: "var(--brand)" }}>Host</button><button onClick={() => kickMember(member.handle)} className="text-[10px]" style={{ color: "var(--coral)" }}>Kick</button></span>}</div>)}
@@ -639,6 +654,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
           <button onClick={copyPartyLink} className="mt-3 w-full rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Invite friends</button>
           {me?.handle && <div className="mt-2 flex gap-2"><input value={inviteHandle} onChange={(e) => setInviteHandle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendInviteToHandle()} placeholder="Invite by @handle" className="field min-w-0" /><button onClick={sendInviteToHandle} className="btn-brand rounded-lg px-3 text-xs">Send DM</button></div>}
           {convos.length > 0 && <div className="mt-2 space-y-1">{convos.slice(0, 4).map((c) => <button key={c.id} onClick={() => sendInvite(c.id)} className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px]" style={{ background: "var(--panel-3)", color: "var(--ink)" }}>Send to {c.title}</button>)}</div>}
+          </>}
           {copyNote && <div className="mt-2 break-all text-[10px]" style={{ color: "var(--brand)" }}>{copyNote}</div>}
           <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : "local mode - run `npm run socket` for real sync"}</div>
         </div>
@@ -664,7 +680,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
               </div>
               {queueResults.map((v) => (
                 <div key={v.youtubeId} className="flex items-center gap-2">
-                  {v.thumbnail ? <img src={v.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
+                  {v.thumbnail ? <img src={v.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded" style={{ background: "var(--panel-2)", color: "var(--muted)" }}><Play size={12} aria-hidden /></span>}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[11px] font-semibold">{v.title}</div>
                     <div className="truncate font-mono text-[9px]" style={{ color: "var(--muted-2)" }}>{v.channelName}</div>
@@ -674,18 +690,18 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
               ))}
             </div>
           )}
-          {nowPlaying?.title && <div className="mt-2 truncate text-[11px]" style={{ color: "var(--brand)" }}>▶ {nowPlaying.title}</div>}
+          {nowPlaying?.title && <div className="mt-2 flex items-center gap-1.5 text-[11px]" style={{ color: "var(--brand)" }}><Play size={11} className="shrink-0" aria-hidden /><span className="min-w-0 truncate">{nowPlaying.title}</span></div>}
           <div className="mt-2 space-y-1.5">
             {queue.length === 0 && <div className="text-[11px]" style={{ color: "var(--muted-2)" }}>{isHost ? "Queue videos and the party rolls on automatically." : "The host hasn't queued anything yet — suggest something!"}</div>}
             {queue.map((q, i) => (
               <div key={q.id} className="flex items-center gap-2 rounded-lg p-1.5" style={{ background: "var(--panel-3)" }}>
                 {isHost && (
                   <span className="flex shrink-0 flex-col">
-                    <button onClick={() => moveQueued(q, -1)} disabled={i === 0} className="text-[9px] leading-3 disabled:opacity-25" style={{ color: "var(--muted)" }} aria-label="Move up">▲</button>
-                    <button onClick={() => moveQueued(q, 1)} disabled={i === queue.length - 1} className="text-[9px] leading-3 disabled:opacity-25" style={{ color: "var(--muted)" }} aria-label="Move down">▼</button>
+                    <button onClick={() => moveQueued(q, -1)} disabled={i === 0} className="text-[9px] leading-3 disabled:opacity-25" style={{ color: "var(--muted)" }} aria-label="Move up"><ChevronUp size={11} aria-hidden /></button>
+                    <button onClick={() => moveQueued(q, 1)} disabled={i === queue.length - 1} className="text-[9px] leading-3 disabled:opacity-25" style={{ color: "var(--muted)" }} aria-label="Move down"><ChevronDown size={11} aria-hidden /></button>
                   </span>
                 )}
-                {q.thumbnail ? <img src={q.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
+                {q.thumbnail ? <img src={q.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded" style={{ background: "var(--panel-2)", color: "var(--muted)" }}><Play size={12} aria-hidden /></span>}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[11px] font-semibold">{i + 1}. {q.title || "YouTube video"}</div>
                   {q.addedBy && <div className="truncate font-mono text-[9px]" style={{ color: "var(--muted-2)" }}>added by {q.addedBy}</div>}
@@ -705,7 +721,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
               <div className="mt-1.5 space-y-1.5">
                 {suggestions.map((s) => (
                   <div key={s.id} className="flex items-center gap-2 rounded-lg p-1.5" style={{ background: "var(--panel-3)", border: "1px dashed var(--line-2)" }}>
-                    {s.thumbnail ? <img src={s.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
+                    {s.thumbnail ? <img src={s.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded" style={{ background: "var(--panel-2)", color: "var(--muted)" }}><Play size={12} aria-hidden /></span>}
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[11px] font-semibold">{s.title || "YouTube video"}</div>
                       <div className="truncate font-mono text-[9px]" style={{ color: "var(--muted-2)" }}>suggested by {s.by}</div>

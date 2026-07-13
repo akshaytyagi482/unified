@@ -1,4 +1,5 @@
 "use client";
+import { Heart } from "lucide-react";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -98,7 +99,7 @@ export default function Comments({ slug }) {
           <p className="mt-0.5 text-sm" style={{ color: "var(--ink)" }}>{c.body}</p>
         )}
         <div className="mt-1 flex gap-3 text-[11px]">
-          <button onClick={() => toggleLike(c)} style={{ color: c.likedByMe ? "var(--brand)" : "var(--muted)" }}>♥ {c.likeCount || 0}</button>
+          <button onClick={() => toggleLike(c)} className="inline-flex items-center gap-1" style={{ color: c.likedByMe ? "var(--brand)" : "var(--muted)" }}><Heart size={12} fill={c.likedByMe ? "currentColor" : "none"} aria-hidden /> {c.likeCount || 0}</button>
           {!isReply && me?.handle && <button onClick={() => { setReplyTo(replyTo === c.id ? null : c.id); setReplyDraft(""); }} style={{ color: "var(--muted)" }}>Reply</button>}
           {me?.handle === c.authorHandle && <button onClick={() => { setEditing(c.id); setEditDraft(c.body); }} style={{ color: "var(--muted)" }}>Edit</button>}
           {me?.handle === c.authorHandle && <button onClick={() => remove(c)} style={{ color: "var(--coral)" }}>Delete</button>}

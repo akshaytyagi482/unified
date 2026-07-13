@@ -1,4 +1,5 @@
 "use client";
+import { Trash2, Pencil, Flag, Ban } from "lucide-react";
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
@@ -243,13 +244,13 @@ export default function MessagesApp() {
                       <div className="flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                         {mine(l) ? (
                           <>
-                            {l.kind === "text" && <IconBtn title="Edit" onClick={() => { setEditingId(l.id); setEditText(l.body); }}>✎</IconBtn>}
-                            <IconBtn title="Delete" onClick={() => delLine(l)}>🗑</IconBtn>
+                            {l.kind === "text" && <IconBtn title="Edit" onClick={() => { setEditingId(l.id); setEditText(l.body); }}><Pencil size={11} aria-hidden /></IconBtn>}
+                            <IconBtn title="Delete" onClick={() => delLine(l)}><Trash2 size={12} aria-hidden /></IconBtn>
                           </>
                         ) : (
                           <>
-                            <IconBtn title="Report" onClick={() => reportLine(l)}>⚑</IconBtn>
-                            <IconBtn title={`Block @${l.authorName}`} onClick={() => blockUser(l.authorName)}>⊘</IconBtn>
+                            <IconBtn title="Report" onClick={() => reportLine(l)}><Flag size={11} aria-hidden /></IconBtn>
+                            <IconBtn title={`Block @${l.authorName}`} onClick={() => blockUser(l.authorName)}><Ban size={11} aria-hidden /></IconBtn>
                           </>
                         )}
                       </div>

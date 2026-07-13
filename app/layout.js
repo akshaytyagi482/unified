@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Bricolage_Grotesque, Inter, Space_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { Heart, MessageCircle } from "lucide-react";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import Nav from "@/components/Nav";
 import Sidebar from "@/components/Sidebar";
@@ -128,8 +129,8 @@ export default function RootLayout({ children }) {
                     <a href="/terms" style={{ color: "var(--muted)" }}>Terms</a>
                     <a href="/privacy" style={{ color: "var(--muted)" }}>Privacy</a>
                     <a href="/feedback" style={{ color: "var(--muted)" }}>Feedback</a>
-                    <a href="https://discord.gg/6G7anVXcm" target="_blank" rel="noopener noreferrer" style={{ color: "var(--muted)" }}>Discord</a>
-                    <a href="https://paypal.me/youtootech" target="_blank" rel="noopener noreferrer" style={{ color: "var(--muted)" }}>Support us 💛</a>
+                    <a href="https://discord.gg/6G7anVXcm" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1" style={{ color: "var(--muted)" }}><MessageCircle size={11} aria-hidden /> Discord</a>
+                    <a href="https://paypal.me/youtootech" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1" style={{ color: "var(--muted)" }}><Heart size={11} aria-hidden /> Support us</a>
                     <span className="opacity-70">Videos are embedded from their original platforms.</span>
                   </div>
                 </footer>

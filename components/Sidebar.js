@@ -1,4 +1,5 @@
 "use client";
+import { Play } from "lucide-react";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -71,7 +72,7 @@ export default function Sidebar() {
               <Link key={p._id} href={`/u/${me.handle}`} className="flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs" style={{ color: "var(--muted)" }}>
                 {p.videos?.[0]?.thumbnail
                   ? <img src={p.videos[0].thumbnail} alt="" className="h-6 w-10 shrink-0 rounded object-cover" />
-                  : <span className="grid h-6 w-10 shrink-0 place-items-center rounded text-[9px]" style={{ background: "var(--panel-3)" }}>▶</span>}
+                  : <span className="grid h-6 w-10 shrink-0 place-items-center rounded" style={{ background: "var(--panel-3)", color: "var(--muted)" }}><Play size={10} aria-hidden /></span>}
                 <span className="truncate">{p.title}</span>
               </Link>
             ))}

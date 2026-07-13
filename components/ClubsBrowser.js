@@ -1,4 +1,5 @@
 "use client";
+import { Heart } from "lucide-react";
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
@@ -161,7 +162,7 @@ export default function ClubsBrowser({ clubs: initial }) {
                         <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>{th.body}</p>
                       )}
                       <div className="mt-2 flex items-center gap-4 text-[11px]" style={{ color: "var(--muted-2)" }}>
-                        <button onClick={() => likeThread(th)} style={{ color: liked ? "var(--brand)" : "var(--muted-2)" }}>♥ {th.likes || 0}</button>
+                        <button onClick={() => likeThread(th)} className="inline-flex items-center gap-1" style={{ color: liked ? "var(--brand)" : "var(--muted-2)" }}><Heart size={12} fill={liked ? "currentColor" : "none"} aria-hidden /> {th.likes || 0}</button>
                         <button onClick={() => setReplyOpen(replyOpen === th._id ? null : th._id)}>{(th.replies || []).length} replies</button>
                       </div>
                       {(th.replies || []).length > 0 && (
@@ -201,7 +202,7 @@ export default function ClubsBrowser({ clubs: initial }) {
                           <div className="mt-0.5 flex items-center justify-between">
                             <Link href={`/u/${a.authorHandle}`} className="font-mono text-[10px]" style={{ color: "var(--muted)" }}>by {a.author}</Link>
                             <div className="flex gap-3 text-[11px]">
-                              <button onClick={() => likeArt(a)} style={{ color: liked ? "var(--brand)" : "var(--muted-2)" }}>♥ {a.likes || 0}</button>
+                              <button onClick={() => likeArt(a)} className="inline-flex items-center gap-1" style={{ color: liked ? "var(--brand)" : "var(--muted-2)" }}><Heart size={12} fill={liked ? "currentColor" : "none"} aria-hidden /> {a.likes || 0}</button>
                               {canManage ? <button onClick={() => delArt(a)} style={{ color: "var(--coral)" }}>Delete</button> : (me && <button onClick={() => report("fanart", a._id)} style={{ color: "var(--muted)" }}>Report</button>)}
                             </div>
                           </div>

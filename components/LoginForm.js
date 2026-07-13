@@ -1,4 +1,5 @@
 "use client";
+import { Handshake } from "lucide-react";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -101,7 +102,7 @@ export default function LoginForm() {
       <div className="card p-5">
         {invite && (
           <div className="mb-4 rounded-xl px-3 py-2 text-xs" style={{ background: "var(--panel-2)", border: "1px solid var(--line-2)", color: "var(--brand)" }}>
-            🤝 <b>@{invite}</b> invited you — create an account and you&apos;ll be friends automatically.
+            <Handshake size={14} className="mr-1 inline-block align-[-2px]" aria-hidden /><b>@{invite}</b> invited you — create an account and you&apos;ll be friends automatically.
           </div>
         )}
         <div className="mb-4 flex gap-1 rounded-xl p-1" style={{ background: "var(--panel)" }}>

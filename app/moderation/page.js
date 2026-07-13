@@ -66,7 +66,7 @@ export default function ModerationPage() {
       </div>
       {note && <div className="rounded-lg px-3 py-1.5 text-xs" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{note}</div>}
 
-      {reports.length === 0 && <p className="text-sm" style={{ color: "var(--muted)" }}>No reports right now. 🎉</p>}
+      {reports.length === 0 && <p className="text-sm" style={{ color: "var(--muted)" }}>No reports right now — the queue is clear.</p>}
       <div className="space-y-2">
         {reports.map((r) => (
           <div key={r.id} className="card flex flex-wrap items-start gap-3 p-4" style={{ opacity: r.resolved ? 0.55 : 1 }}>

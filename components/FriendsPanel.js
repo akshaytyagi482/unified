@@ -1,4 +1,5 @@
 "use client";
+import { UserPlus, Play } from "lucide-react";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -162,7 +163,7 @@ export default function FriendsPanel({ startOpen = false }) {
             className="w-full rounded-lg py-1.5 text-xs font-semibold"
             style={{ border: "1px dashed var(--line-2)", color: "var(--brand)" }}
           >
-            🔗 Invite a friend to YouToo
+            <span className="inline-flex items-center gap-1.5"><UserPlus size={13} aria-hidden /> Invite a friend to YouToo</span>
           </button>
           {note && <div className="text-[11px]" style={{ color: "var(--brand)" }}>{note}</div>}
         </div>
@@ -236,7 +237,7 @@ function FriendRow({ person, videoMeta }) {
       </div>
       {href && meta && (
         <Link href={href} className="mt-2 flex items-center gap-2 rounded-lg p-1.5 hover:bg-white/5" style={{ background: "var(--panel-3)" }}>
-          {meta.thumbnail ? <img src={meta.thumbnail} alt="" className="h-9 w-16 shrink-0 rounded object-cover" /> : <span className="grid h-9 w-16 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
+          {meta.thumbnail ? <img src={meta.thumbnail} alt="" className="h-9 w-16 shrink-0 rounded object-cover" /> : <span className="grid h-9 w-16 shrink-0 place-items-center rounded" style={{ background: "var(--panel-2)", color: "var(--muted)" }}><Play size={12} aria-hidden /></span>}
           <span className="line-clamp-2 min-w-0 flex-1 text-[11px] leading-tight" style={{ color: "var(--ink)" }}>{meta.title}</span>
         </Link>
       )}
