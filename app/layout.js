@@ -128,6 +128,7 @@ export default function RootLayout({ children }) {
                     <span>© {new Date().getFullYear()} YouToo</span>
                     <a href="/terms" style={{ color: "var(--muted)" }}>Terms</a>
                     <a href="/privacy" style={{ color: "var(--muted)" }}>Privacy</a>
+                    <a href="/welcome" style={{ color: "var(--muted)" }}>About YouToo</a>
                     <a href="/feedback" style={{ color: "var(--muted)" }}>Feedback</a>
                     <a href="https://discord.gg/6G7anVXcm" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1" style={{ color: "var(--muted)" }}><MessageCircle size={11} aria-hidden /> Discord</a>
                     <a href="https://paypal.me/youtootech" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1" style={{ color: "var(--muted)" }}><Heart size={11} aria-hidden /> Support us</a>

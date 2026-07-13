@@ -10,6 +10,7 @@ export default async function sitemap() {
   // in robots so the signals agree.
   const staticRoutes = [
     { path: "", priority: 1, changeFrequency: "daily" },
+    { path: "/welcome", priority: 0.9, changeFrequency: "weekly" },
     { path: "/clubs", priority: 0.8, changeFrequency: "daily" },
     { path: "/bounties", priority: 0.7, changeFrequency: "daily" },
     { path: "/achievements", priority: 0.5, changeFrequency: "monthly" },
