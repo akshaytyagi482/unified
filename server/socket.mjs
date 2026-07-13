@@ -89,8 +89,31 @@ async function clearPresence(handle) {
 async function savePartyState(partyId, party) {
   if (!redis) return;
   try {
-    await redis.set(`party:${partyId}`, JSON.stringify({ anchor: party.anchor, isPlaying: party.isPlaying, hostHandle: party.hostHandle, updatedAt: Date.now() }), "EX", 60 * 60 * 6);
+    await redis.set(`party:${partyId}`, JSON.stringify({ anchor: party.anchor, isPlaying: party.isPlaying, hostHandle: party.hostHandle, visibility: party.visibility, video: party.video, updatedAt: Date.now() }), "EX", 60 * 60 * 6);
   } catch {}
+  publicUpsert(partyId, party);
+}
+
+// ---- Public party registry (the home page's "live parties" rail) ----
+// Hash parties:public — one JSON entry per listed party. The Next.js API
+// filters by updatedAt so crashed-server leftovers age out.
+async function publicUpsert(partyId, party) {
+  if (!redis || party.visibility !== "public") return;
+  try {
+    await redis.hset("parties:public", partyId, JSON.stringify({
+      partyId,
+      slug: party.video?.slug || partyId,
+      title: party.video?.title || "Watch party",
+      thumbnail: party.video?.thumbnail || "",
+      hostHandle: party.hostHandle,
+      members: partyRoster(party).length,
+      updatedAt: Date.now(),
+    }));
+  } catch {}
+}
+async function publicRemove(partyId) {
+  if (!redis) return;
+  try { await redis.hdel("parties:public", partyId); } catch {}
 }
 async function restorePartyState(partyId) {
   if (!redis) return null;
@@ -117,9 +140,10 @@ function removePartySocket(partyId, socketId) {
   if (!party) return;
   party.members.delete(socketId);
   const members = partyRoster(party);
-  if (!members.length) { parties.delete(partyId); return; }
+  if (!members.length) { parties.delete(partyId); publicRemove(partyId); return; }
   if (!members.some((user) => user.handle === party.hostHandle)) party.hostHandle = members[0].handle;
   broadcastParty(partyId, party);
+  publicUpsert(partyId, party);
 }
 
 io.use(async (socket, next) => {
@@ -168,13 +192,30 @@ io.on("connection", (socket) => {
   });
 
   // ---------- Watch parties (shared anchor only; personal settings stay local) ----------
-  socket.on("party:join", async ({ partyId, user }) => {
-    const member = identity(socket, user);
+  socket.on("party:join", async ({ partyId, user, guestName, visibility, video }) => {
+    // Verified identity, or a link-invited guest with just a nickname — the
+    // guest path is what lets an invitee watch along before signing up.
+    let member = identity(socket, user);
+    if (!member && guestName) {
+      member = { handle: "g_" + socket.id.slice(0, 8), name: String(guestName).slice(0, 30) || "Guest", guest: true };
+    }
     if (!partyId || !member) return;
     socket.join(partyId);
     if (!parties.has(partyId)) {
       const saved = await restorePartyState(partyId);
-      parties.set(partyId, { anchor: saved?.anchor || 0, isPlaying: saved?.isPlaying ?? true, hostHandle: member.handle, members: new Map() });
+      parties.set(partyId, {
+        anchor: saved?.anchor || 0,
+        isPlaying: saved?.isPlaying ?? true,
+        hostHandle: member.handle,
+        // Public listing requires a signed-in host — guests can't spam the rail.
+        visibility: saved?.visibility || (visibility === "public" && !member.guest ? "public" : "private"),
+        video: saved?.video || {
+          slug: String(video?.slug || partyId).slice(0, 120),
+          title: String(video?.title || "").slice(0, 140),
+          thumbnail: String(video?.thumbnail || "").slice(0, 500),
+        },
+        members: new Map(),
+      });
     }
     const party = parties.get(partyId);
     party.members.set(socket.id, member);

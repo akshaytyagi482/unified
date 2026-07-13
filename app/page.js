@@ -1,6 +1,7 @@
 import Link from "next/link";
 import VideoGrid from "@/components/VideoGrid";
 import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getSubscriptionFeed, getVideos } from "@/lib/data";
+import { listPublicParties } from "@/lib/redis";
 import { getSession } from "@/lib/auth";
 import { CATEGORIES, categoryByKey } from "@/lib/categories";
 
@@ -13,8 +14,9 @@ export default async function HomePage({ searchParams }) {
   const activeCat = categoryByKey(typeof sp?.cat === "string" ? sp.cat : "")?.key || "";
 
   const session = await getSession();
-  const [videos, friendsWatching, subFeed, friendRecs, myStats] = await Promise.all([
+  const [videos, liveParties, friendsWatching, subFeed, friendRecs, myStats] = await Promise.all([
     getVideos(),
+    listPublicParties(),
     session ? getFriendsWatching(session.handle) : [],
     session ? getSubscriptionFeed(session.handle) : [],
     session ? getFriendRecommendations(session.handle) : [],
@@ -57,6 +59,34 @@ export default async function HomePage({ searchParams }) {
           </Link>
         </div>
       </section>
+
+      {/* Public watch parties happening right now — instant "join in" */}
+      {liveParties.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-center gap-2">
+            <span className="presence-dot presence-watching" />
+            <h2 className="font-display text-lg font-bold">Watch parties live now</h2>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {liveParties.map((p) => (
+              <Link key={p.partyId} href={`/watch/${p.slug}?party=${encodeURIComponent(p.partyId)}`} className="group overflow-hidden rounded-xl2" style={{ border: "1px solid var(--line-2)" }}>
+                <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
+                  {p.thumbnail && <img src={p.thumbnail} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
+                  <span className="absolute left-2 top-2 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>party</span>
+                  <span className="absolute bottom-2 right-2 rounded px-1.5 py-0.5 font-mono text-[11px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>{p.members} watching</span>
+                </div>
+                <div className="p-3">
+                  <div className="truncate text-sm font-semibold">{p.title || "Watch party"}</div>
+                  <div className="mt-0.5 flex items-center justify-between">
+                    <span className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>host @{p.hostHandle}</span>
+                    <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Onboarding — the whole platform is friendship-first, so point there */}
       {needsFriends && (
