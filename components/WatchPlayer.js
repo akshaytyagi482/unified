@@ -85,6 +85,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [queueDraft, setQueueDraft] = useState("");
   const [queueResults, setQueueResults] = useState([]); // in-sidebar search results
   const [queueSearching, setQueueSearching] = useState(false);
+  const [suggestions, setSuggestions] = useState([]); // member picks awaiting host approval
   const queueRef = useRef([]);
   const isHostRef = useRef(false);
   const socketRef = useRef(null);
@@ -129,7 +130,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   }, [sharedParty, me]);
   useEffect(() => {
     partyOpenRef.current = partyOpen;
-    if (!partyOpen) { setConnected(false); setMembers(1); setRoster([]); setHostHandle(""); setChat([]); setQueue([]); setNowPlaying(null); }
+    if (!partyOpen) { setConnected(false); setMembers(1); setRoster([]); setHostHandle(""); setChat([]); setQueue([]); setNowPlaying(null); setSuggestions([]); }
   }, [partyOpen]);
   useEffect(() => {
     if (!me) return;
@@ -251,7 +252,11 @@ export default function WatchPlayer({ video, initialParty = "" }) {
       setTimeout(() => { applyingRemote.current = false; }, 600);
     };
     const onQueue = ({ queue: q }) => setQueue(Array.isArray(q) ? q : []);
+    const onSuggestions = ({ suggestions: s }) => setSuggestions(Array.isArray(s) ? s : []);
+    const onFull = ({ cap: partyCap }) => { setConnected(false); setCopyNote(`This party is full (${partyCap || 30} people). Try again when someone leaves.`); };
     socket.on("party:sync", onSync);
+    socket.on("party:suggestions", onSuggestions);
+    socket.on("party:full", onFull);
     socket.on("party:members", onMembers);
     socket.on("party:roster", onRoster);
     socket.on("party:kicked", onKicked);
@@ -266,7 +271,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
       visibility: isPublicRef.current ? "public" : "private",
       video: { slug: video.slug, title: video.title, thumbnail: video.thumbnail, youtubeId: video.youtubeId },
     });
-    return () => { socket.emit("party:leave", partyId); if (!isGuest) socket.emit("presence:watching", null); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("party:roster", onRoster); socket.off("party:kicked", onKicked); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); socket.off("party:video", onVideo); socket.off("party:queue", onQueue); };
+    return () => { socket.emit("party:leave", partyId); if (!isGuest) socket.emit("presence:watching", null); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("party:roster", onRoster); socket.off("party:kicked", onKicked); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); socket.off("party:video", onVideo); socket.off("party:queue", onQueue); socket.off("party:suggestions", onSuggestions); socket.off("party:full", onFull); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, partyId, me, partyOpen, guestName]);
 
@@ -331,7 +336,13 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     } catch {}
   }, [isHost, partyOpen, partyId]);
 
-  // Queue by pasted link OR by search: a YouTube link/id adds directly,
+  // Hosts queue directly; everyone else suggests (host approves).
+  const submitVideo = (v) => {
+    const event = isHost ? "party:queue-add" : "party:suggest";
+    socket?.emit(event, { partyId, video: { youtubeId: v.youtubeId, slug: v.slug || v.youtubeId, title: v.title, thumbnail: v.thumbnail } });
+    if (!isHost) { setCopyNote("Suggested — the host decides."); setTimeout(() => setCopyNote(""), 2500); }
+  };
+  // Add by pasted link OR by search: a YouTube link/id submits directly,
   // anything else searches and shows pick-to-add results.
   const addToQueue = async () => {
     const input = queueDraft.trim();
@@ -347,7 +358,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
         const d = await fetch("/api/videos?slug=" + encodeURIComponent(id), { credentials: "same-origin" }).then((r) => r.json());
         if (d?.video?.title) meta = { title: d.video.title, thumbnail: d.video.thumbnail || ytThumb(id), slug: d.video.slug || id };
       } catch {}
-      socket?.emit("party:queue-add", { partyId, video: { youtubeId: id, ...meta } });
+      submitVideo({ youtubeId: id, ...meta });
       return;
     }
     setQueueSearching(true);
@@ -362,9 +373,11 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     }
   };
   const queueResult = (v) => {
-    socket?.emit("party:queue-add", { partyId, video: { youtubeId: v.youtubeId, slug: v.slug || v.youtubeId, title: v.title, thumbnail: v.thumbnail } });
+    submitVideo(v);
     setQueueResults((rows) => rows.filter((x) => x.youtubeId !== v.youtubeId));
   };
+  const resolveSuggestion = (s, accept) => socket?.emit("party:suggest-resolve", { partyId, id: s.id, accept });
+  const moveQueued = (item, dir) => socket?.emit("party:queue-move", { partyId, id: item.id, dir });
   const playQueued = (item) => socket?.emit("party:play", { partyId, id: item.id });
   const removeQueued = (item) => socket?.emit("party:queue-remove", { partyId, id: item.id });
 
@@ -475,13 +488,13 @@ export default function WatchPlayer({ video, initialParty = "" }) {
             <h3 className="text-xs font-semibold" style={{ color: "var(--muted)" }}>Party playlist</h3>
             <span className="font-mono text-[10px]" style={{ color: "var(--muted-2)" }}>{queue.length ? `${queue.length} queued` : "auto-plays next"}</span>
           </div>
-          {isHost && (
+          {connected && (
             <div className="mt-2 flex gap-2">
-              <input value={queueDraft} onChange={(e) => setQueueDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addToQueue()} placeholder="Search or paste a YouTube link" className="field min-w-0 text-xs" />
-              <button onClick={addToQueue} disabled={queueSearching} className="btn-brand shrink-0 rounded-lg px-3 text-xs disabled:opacity-50">{queueSearching ? "…" : "Add"}</button>
+              <input value={queueDraft} onChange={(e) => setQueueDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addToQueue()} placeholder={isHost ? "Search or paste a YouTube link" : "Suggest a video (host approves)"} className="field min-w-0 text-xs" />
+              <button onClick={addToQueue} disabled={queueSearching} className="btn-brand shrink-0 rounded-lg px-3 text-xs disabled:opacity-50">{queueSearching ? "…" : isHost ? "Add" : "Suggest"}</button>
             </div>
           )}
-          {isHost && queueResults.length > 0 && (
+          {connected && queueResults.length > 0 && (
             <div className="mt-2 space-y-1.5 rounded-lg p-2" style={{ background: "var(--panel-3)" }}>
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-semibold" style={{ color: "var(--muted)" }}>Search results</span>
@@ -494,16 +507,22 @@ export default function WatchPlayer({ video, initialParty = "" }) {
                     <div className="truncate text-[11px] font-semibold">{v.title}</div>
                     <div className="truncate font-mono text-[9px]" style={{ color: "var(--muted-2)" }}>{v.channelName}</div>
                   </div>
-                  <button onClick={() => queueResult(v)} className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>+ Queue</button>
+                  <button onClick={() => queueResult(v)} className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>{isHost ? "+ Queue" : "+ Suggest"}</button>
                 </div>
               ))}
             </div>
           )}
           {nowPlaying?.title && <div className="mt-2 truncate text-[11px]" style={{ color: "var(--brand)" }}>▶ {nowPlaying.title}</div>}
           <div className="mt-2 space-y-1.5">
-            {queue.length === 0 && <div className="text-[11px]" style={{ color: "var(--muted-2)" }}>{isHost ? "Queue videos and the party rolls on automatically." : "The host hasn't queued anything yet."}</div>}
+            {queue.length === 0 && <div className="text-[11px]" style={{ color: "var(--muted-2)" }}>{isHost ? "Queue videos and the party rolls on automatically." : "The host hasn't queued anything yet — suggest something!"}</div>}
             {queue.map((q, i) => (
               <div key={q.id} className="flex items-center gap-2 rounded-lg p-1.5" style={{ background: "var(--panel-3)" }}>
+                {isHost && (
+                  <span className="flex shrink-0 flex-col">
+                    <button onClick={() => moveQueued(q, -1)} disabled={i === 0} className="text-[9px] leading-3 disabled:opacity-25" style={{ color: "var(--muted)" }} aria-label="Move up">▲</button>
+                    <button onClick={() => moveQueued(q, 1)} disabled={i === queue.length - 1} className="text-[9px] leading-3 disabled:opacity-25" style={{ color: "var(--muted)" }} aria-label="Move down">▼</button>
+                  </span>
+                )}
                 {q.thumbnail ? <img src={q.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[11px] font-semibold">{i + 1}. {q.title || "YouTube video"}</div>
@@ -518,6 +537,30 @@ export default function WatchPlayer({ video, initialParty = "" }) {
               </div>
             ))}
           </div>
+          {suggestions.length > 0 && (
+            <div className="mt-3">
+              <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: "var(--amber, #FFC94A)" }}>Suggestions {isHost ? "— your call" : ""}</div>
+              <div className="mt-1.5 space-y-1.5">
+                {suggestions.map((s) => (
+                  <div key={s.id} className="flex items-center gap-2 rounded-lg p-1.5" style={{ background: "var(--panel-3)", border: "1px dashed var(--line-2)" }}>
+                    {s.thumbnail ? <img src={s.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[11px] font-semibold">{s.title || "YouTube video"}</div>
+                      <div className="truncate font-mono text-[9px]" style={{ color: "var(--muted-2)" }}>suggested by {s.by}</div>
+                    </div>
+                    {isHost ? (
+                      <span className="flex shrink-0 gap-1.5">
+                        <button onClick={() => resolveSuggestion(s, true)} className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Accept</button>
+                        <button onClick={() => resolveSuggestion(s, false)} className="text-[10px]" style={{ color: "var(--coral)" }} aria-label={`Dismiss suggestion ${s.title || ""}`}>✕</button>
+                      </span>
+                    ) : (
+                      <span className="shrink-0 font-mono text-[9px]" style={{ color: "var(--muted-2)" }}>pending</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="card flex h-80 flex-col p-4">

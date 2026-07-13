@@ -101,7 +101,7 @@ function sanitizeVideo(video) {
 async function savePartyState(partyId, party) {
   if (!redis) return;
   try {
-    await redis.set(`party:${partyId}`, JSON.stringify({ anchor: party.anchor, isPlaying: party.isPlaying, hostHandle: party.hostHandle, visibility: party.visibility, video: party.video, queue: party.queue || [], updatedAt: Date.now() }), "EX", 60 * 60 * 6);
+    await redis.set(`party:${partyId}`, JSON.stringify({ anchor: party.anchor, isPlaying: party.isPlaying, hostHandle: party.hostHandle, visibility: party.visibility, video: party.video, queue: party.queue || [], suggestions: party.suggestions || [], updatedAt: Date.now() }), "EX", 60 * 60 * 6);
   } catch {}
   publicUpsert(partyId, party);
 }
@@ -147,13 +147,20 @@ function broadcastParty(partyId, party) {
   io.to(partyId).emit("party:roster", { hostHandle: party.hostHandle, members });
 }
 
+const PARTY_CAP = 30;
+
 function removePartySocket(partyId, socketId) {
   const party = parties.get(partyId);
   if (!party) return;
   party.members.delete(socketId);
   const members = partyRoster(party);
   if (!members.length) { parties.delete(partyId); publicRemove(partyId); return; }
-  if (!members.some((user) => user.handle === party.hostHandle)) party.hostHandle = members[0].handle;
+  if (!members.some((user) => user.handle === party.hostHandle)) {
+    // Succession prefers signed-in members — guests have no host controls,
+    // so a guest host would leave the party unmanageable.
+    const successor = members.find((user) => !user.guest) || members[0];
+    party.hostHandle = successor.handle;
+  }
   broadcastParty(partyId, party);
   publicUpsert(partyId, party);
 }
@@ -212,6 +219,15 @@ io.on("connection", (socket) => {
       member = { handle: "g_" + socket.id.slice(0, 8), name: String(guestName).slice(0, 30) || "Guest", guest: true };
     }
     if (!partyId || !member) return;
+    // Enforce the 30-viewer cap (rejoins under an existing handle are fine).
+    const existing = parties.get(partyId);
+    if (existing && !existing.members.has(socket.id)) {
+      const roster = partyRoster(existing);
+      if (roster.length >= PARTY_CAP && !roster.some((m) => m.handle === member.handle)) {
+        socket.emit("party:full", { partyId, cap: PARTY_CAP });
+        return;
+      }
+    }
     socket.join(partyId);
     if (!parties.has(partyId)) {
       const saved = await restorePartyState(partyId);
@@ -223,6 +239,7 @@ io.on("connection", (socket) => {
         visibility: saved?.visibility || (visibility === "public" && !member.guest ? "public" : "private"),
         video: saved?.video || sanitizeVideo({ ...video, slug: video?.slug || partyId }) || { slug: partyId, title: "", thumbnail: "", youtubeId: "" },
         queue: saved?.queue || [],
+        suggestions: saved?.suggestions || [],
         members: new Map(),
       });
     }
@@ -235,6 +252,52 @@ io.on("connection", (socket) => {
     // the page they entered through) and the queue.
     socket.emit("party:video", { video: party.video });
     socket.emit("party:queue", { queue: party.queue || [] });
+    socket.emit("party:suggestions", { suggestions: party.suggestions || [] });
+  });
+
+  // Any member (guests included) can suggest a video; the host approves.
+  socket.on("party:suggest", ({ partyId, video }) => {
+    const party = parties.get(partyId);
+    const member = party?.members.get(socket.id);
+    if (!party || !member) return;
+    if ((party.suggestions?.length || 0) >= 20) return;
+    const item = sanitizeVideo(video);
+    if (!item?.youtubeId) return;
+    if ((party.suggestions || []).some((s) => s.youtubeId === item.youtubeId) || (party.queue || []).some((q) => q.youtubeId === item.youtubeId)) return;
+    item.id = "s" + Math.random().toString(36).slice(2, 10);
+    item.by = member.name || member.handle;
+    party.suggestions = [...(party.suggestions || []), item];
+    io.to(partyId).emit("party:suggestions", { suggestions: party.suggestions });
+    savePartyState(partyId, party);
+  });
+  socket.on("party:suggest-resolve", ({ partyId, id, accept }) => {
+    const party = parties.get(partyId);
+    if (!hostActor(party)) return;
+    const item = (party.suggestions || []).find((s) => s.id === id);
+    if (!item) return;
+    party.suggestions = party.suggestions.filter((s) => s.id !== id);
+    if (accept && (party.queue?.length || 0) < 50) {
+      const queued = { ...item, id: "q" + Math.random().toString(36).slice(2, 10), addedBy: item.by };
+      delete queued.by;
+      party.queue = [...(party.queue || []), queued];
+      io.to(partyId).emit("party:queue", { queue: party.queue });
+    }
+    io.to(partyId).emit("party:suggestions", { suggestions: party.suggestions });
+    savePartyState(partyId, party);
+  });
+  // Host reorders the queue (move one step up/down).
+  socket.on("party:queue-move", ({ partyId, id, dir }) => {
+    const party = parties.get(partyId);
+    if (!hostActor(party)) return;
+    const queue = party.queue || [];
+    const from = queue.findIndex((x) => x.id === id);
+    const to = from + (dir < 0 ? -1 : 1);
+    if (from < 0 || to < 0 || to >= queue.length) return;
+    const next = [...queue];
+    [next[from], next[to]] = [next[to], next[from]];
+    party.queue = next;
+    io.to(partyId).emit("party:queue", { queue: party.queue });
+    savePartyState(partyId, party);
   });
 
   // ---------- Party playlist (host curates; playback advances for everyone) ----------

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import VideoGrid from "@/components/VideoGrid";
-import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getSubscriptionFeed, getVideos } from "@/lib/data";
+import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getRecentlyWatched, getSubscriptionFeed, getVideos } from "@/lib/data";
 import { listPublicParties } from "@/lib/redis";
 import { getSession } from "@/lib/auth";
 import { CATEGORIES, categoryByKey } from "@/lib/categories";
@@ -14,13 +14,14 @@ export default async function HomePage({ searchParams }) {
   const activeCat = categoryByKey(typeof sp?.cat === "string" ? sp.cat : "")?.key || "";
 
   const session = await getSession();
-  const [videos, liveParties, friendsWatching, subFeed, friendRecs, myStats] = await Promise.all([
+  const [videos, liveParties, friendsWatching, subFeed, friendRecs, myStats, recentlyWatched] = await Promise.all([
     getVideos(),
     listPublicParties(),
     session ? getFriendsWatching(session.handle) : [],
     session ? getSubscriptionFeed(session.handle) : [],
     session ? getFriendRecommendations(session.handle) : [],
     session ? enrichAchievementStats({ handle: session.handle }) : null,
+    session ? getRecentlyWatched(session.handle) : [],
   ]);
   const needsFriends = Boolean(session && myStats && (myStats.friendsCount || 0) === 0);
 
@@ -110,6 +111,25 @@ export default async function HomePage({ searchParams }) {
         </div>
         {spotlight.length ? <VideoGrid videos={spotlight} /> : <EmptyVideos />}
       </section>
+
+      {/* Continue watching — straight from your history */}
+      {recentlyWatched.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-lg font-bold">Continue watching</h2>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {recentlyWatched.map((h) => (
+              <Link key={h.slug + h.at} href={`/watch/${h.slug}`} className="group w-44 shrink-0">
+                <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
+                  <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
+                    {h.thumbnail && <img src={h.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
+                  </div>
+                </div>
+                <div className="mt-1.5 line-clamp-2 text-xs font-semibold">{h.title || h.slug}</div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* From your subscriptions */}
       {subFeed.length > 0 && (
