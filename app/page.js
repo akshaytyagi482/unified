@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Handshake, ThumbsUp } from "lucide-react";
 import VideoGrid from "@/components/VideoGrid";
 import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getLikedByFriends, getRecentlyWatched, getSubscriptionFeed, getVideos } from "@/lib/data";
 import { listPublicParties } from "@/lib/redis";
@@ -93,7 +94,7 @@ export default async function HomePage({ searchParams }) {
       {/* Onboarding — the whole platform is friendship-first, so point there */}
       {needsFriends && (
         <section className="card flex flex-wrap items-center gap-4 p-5">
-          <span className="text-3xl" aria-hidden>🤝</span>
+          <span aria-hidden style={{ color: "var(--brand)" }}><Handshake size={32} /></span>
           <div className="min-w-0 flex-1">
             <div className="font-display text-base font-bold">YouToo is better with friends</div>
             <p className="mt-0.5 text-sm" style={{ color: "var(--muted)" }}>
@@ -156,7 +157,7 @@ export default async function HomePage({ searchParams }) {
                 <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
                   <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
                     {v.thumbnail && <img src={v.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
-                    <span className="absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-mono text-[10px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>👍 {v.likedByFriends.length}</span>
+                    <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}><ThumbsUp size={10} aria-hidden /> {v.likedByFriends.length}</span>
                   </div>
                 </div>
                 <div className="mt-1.5 line-clamp-2 text-xs font-semibold">{v.title}</div>

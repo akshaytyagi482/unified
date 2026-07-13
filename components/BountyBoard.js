@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Pencil } from "lucide-react";
 
 const STATUS_LABEL = { open: "Open", "in-production": "In production", fulfilled: "Fulfilled" };
 const STATUS_COLOR = { open: "var(--brand)", "in-production": "var(--amber)", fulfilled: "var(--muted)" };
@@ -111,7 +112,7 @@ export default function BountyBoard({ bounties }) {
                     {canDelete(b) && <button onClick={() => removeBounty(b)} style={{ color: "var(--coral)" }}>Delete</button>}
                   </div>
                 )}
-                {b.creatorNote && <div className="mt-2 rounded-lg p-2 text-xs" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>✎ Creator: {b.creatorNote}</div>}
+                {b.creatorNote && <div className="mt-2 flex items-start gap-1.5 rounded-lg p-2 text-xs" style={{ background: "var(--panel-3)", color: "var(--brand)" }}><Pencil size={12} className="mt-0.5 shrink-0" aria-hidden /><span>Creator: {b.creatorNote}</span></div>}
               </div>
             </div>
           );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PartyPopper } from "lucide-react";
 import { listPublicParties } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export default async function PartiesPage() {
 
       {parties.length === 0 ? (
         <div className="rounded-xl px-4 py-10 text-center text-sm" style={{ border: "1px solid var(--line)", color: "var(--muted)" }}>
-          <div className="text-3xl">🎪</div>
+          <div className="flex justify-center" style={{ color: "var(--brand)" }}><PartyPopper size={32} aria-hidden /></div>
           <p className="mt-2">No public parties right now.</p>
           <p className="mt-1">Open any video, hit <b style={{ color: "var(--brand)" }}>Start a watch party</b> and list it publicly — you&apos;ll show up here.</p>
         </div>

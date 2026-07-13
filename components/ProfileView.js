@@ -1,4 +1,5 @@
 "use client";
+import { CalendarDays, Play } from "lucide-react";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -42,7 +43,8 @@ export default function ProfileView({ user, achievements, videos = [], presence 
   const tabs = ["Overview", "Friends", ...TABS, ...(userVideos.length ? ["Videos"] : []), ...(isMe ? ["History"] : [])];
 
   const presenceState = presence?.presence === "watching" ? "watching" : presence ? "online" : "offline";
-  const presenceLabel = presenceState === "watching" ? "Watching now" : presenceState === "online" ? "Online" : "Offline";
+  const inParty = presenceState === "watching" && Boolean(presence?.party);
+  const presenceLabel = inParty ? "In a watch party" : presenceState === "watching" ? "Watching now" : presenceState === "online" ? "Online" : "Offline";
   const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : null;
 
   const [history, setHistory] = useState([]);
@@ -172,9 +174,11 @@ export default function ProfileView({ user, achievements, videos = [], presence 
               <span className={`presence-dot presence-${presenceState}`} /> {presenceLabel}
             </span>
             {presenceState === "watching" && presence?.watching && !isMe && (
-              <Link href={`/watch/${encodeURIComponent(presence.watching)}?party=${encodeURIComponent(presence.watching)}`} className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</Link>
+              inParty
+                ? <Link href={`/watch/${encodeURIComponent(presence.watching)}?party=${encodeURIComponent(presence.party)}`} className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</Link>
+                : <Link href={`/watch/${encodeURIComponent(presence.watching)}`} className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ border: "1px solid var(--brand)", color: "var(--brand)" }}>Watch</Link>
             )}
-            {joined && <span>· 📅 Joined {joined}</span>}
+            {joined && <span className="inline-flex items-center gap-1">· <CalendarDays size={12} aria-hidden /> Joined {joined}</span>}
           </div>
           {editing ? (
             <div className="mt-2 max-w-lg space-y-3">
@@ -379,7 +383,7 @@ export default function ProfileView({ user, achievements, videos = [], presence 
             <div className="space-y-2">
               {history.map((h) => (
                 <Link key={h.slug + h.at} href={`/watch/${h.slug}`} className="card flex items-center gap-3 p-2.5 hover:bg-white/5">
-                  {h.thumbnail ? <img src={h.thumbnail} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" /> : <span className="grid h-12 w-20 shrink-0 place-items-center rounded-lg text-lg" style={{ background: "var(--panel-3)" }}>▶</span>}
+                  {h.thumbnail ? <img src={h.thumbnail} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" /> : <span className="grid h-12 w-20 shrink-0 place-items-center rounded-lg" style={{ background: "var(--panel-3)", color: "var(--muted)" }}><Play size={16} aria-hidden /></span>}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">{h.title || h.slug}</div>
                     <div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{h.at ? new Date(h.at).toLocaleString() : ""}</div>

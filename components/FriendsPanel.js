@@ -1,10 +1,11 @@
 "use client";
+import { UserPlus, Play } from "lucide-react";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
 
-const label = { watching: "watching now", online: "online", idle: "away", offline: "offline" };
+const label = { watching: "watching now", party: "in a watch party", online: "online", idle: "away", offline: "offline" };
 
 /**
  * Core friends UI: search + send request, incoming/sent requests, friends list.
@@ -77,7 +78,7 @@ export default function FriendsPanel({ startOpen = false }) {
     const onPresence = (list) => {
       setFriends((prev) => prev.map((p) => {
         const hit = Array.isArray(list) && list.find((x) => x.handle === p.handle);
-        return hit ? { ...p, presence: hit.presence || "online", watching: hit.watching || null } : p;
+        return hit ? { ...p, presence: hit.presence || "online", watching: hit.watching || null, party: hit.party || null } : p;
       }));
     };
     socket.on("presence:update", onPresence);
@@ -162,7 +163,7 @@ export default function FriendsPanel({ startOpen = false }) {
             className="w-full rounded-lg py-1.5 text-xs font-semibold"
             style={{ border: "1px dashed var(--line-2)", color: "var(--brand)" }}
           >
-            🔗 Invite a friend to YouToo
+            <span className="inline-flex items-center gap-1.5"><UserPlus size={13} aria-hidden /> Invite a friend to YouToo</span>
           </button>
           {note && <div className="text-[11px]" style={{ color: "var(--brand)" }}>{note}</div>}
         </div>
@@ -212,13 +213,17 @@ function FriendSection({ title, rows, videoMeta }) {
 
 function FriendRow({ person, videoMeta }) {
   const presence = person.presence || "offline";
-  // The concept's signature move: see a friend watching -> jump in with one tap.
-  const joinHref = presence === "watching" && person.watching
-    ? `/watch/${encodeURIComponent(person.watching)}?party=${encodeURIComponent(person.watching)}`
-    : null;
-  const meta = joinHref ? videoMeta?.[person.watching] : null;
+  const watching = presence === "watching" && person.watching;
+  // In a real party -> "Join" enters it. Just watching -> "Watch" opens the
+  // same video alongside them, no party is created.
+  const inParty = Boolean(watching && person.party);
+  const href = !watching ? null
+    : inParty
+      ? `/watch/${encodeURIComponent(person.watching)}?party=${encodeURIComponent(person.party)}`
+      : `/watch/${encodeURIComponent(person.watching)}`;
+  const meta = watching ? videoMeta?.[person.watching] : null;
   return (
-    <div className="rounded-xl px-2 py-2" style={{ background: presence === "watching" ? "var(--panel-2)" : "transparent" }}>
+    <div className="rounded-xl px-2 py-2" style={{ background: watching ? "var(--panel-2)" : "transparent" }}>
       <div className="flex items-center gap-3">
         <Link href={`/u/${person.handle}`} className="relative">
           <Avatar user={person} className="h-9 w-9" />
@@ -226,13 +231,13 @@ function FriendRow({ person, videoMeta }) {
         </Link>
         <div className="min-w-0 flex-1">
           <Link href={`/u/${person.handle}`} className="block truncate text-sm font-medium">{person.name || person.handle}</Link>
-          <div className="truncate text-[11px]" style={{ color: "var(--muted)" }}>{label[presence]}</div>
+          <div className="truncate text-[11px]" style={{ color: inParty ? "var(--brand)" : "var(--muted)" }}>{inParty ? label.party : label[presence]}</div>
         </div>
-        {joinHref && <Link href={joinHref} className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</Link>}
+        {href && <Link href={href} className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold" style={inParty ? { background: "var(--brand)", color: "var(--brand-ink)" } : { border: "1px solid var(--brand)", color: "var(--brand)" }}>{inParty ? "Join" : "Watch"}</Link>}
       </div>
-      {joinHref && meta && (
-        <Link href={joinHref} className="mt-2 flex items-center gap-2 rounded-lg p-1.5 hover:bg-white/5" style={{ background: "var(--panel-3)" }}>
-          {meta.thumbnail ? <img src={meta.thumbnail} alt="" className="h-9 w-16 shrink-0 rounded object-cover" /> : <span className="grid h-9 w-16 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
+      {href && meta && (
+        <Link href={href} className="mt-2 flex items-center gap-2 rounded-lg p-1.5 hover:bg-white/5" style={{ background: "var(--panel-3)" }}>
+          {meta.thumbnail ? <img src={meta.thumbnail} alt="" className="h-9 w-16 shrink-0 rounded object-cover" /> : <span className="grid h-9 w-16 shrink-0 place-items-center rounded" style={{ background: "var(--panel-2)", color: "var(--muted)" }}><Play size={12} aria-hidden /></span>}
           <span className="line-clamp-2 min-w-0 flex-1 text-[11px] leading-tight" style={{ color: "var(--ink)" }}>{meta.title}</span>
         </Link>
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Video, VideoOff, Mic, MicOff } from "lucide-react";
 
 /**
  * Party stage — peer-to-peer cam/mic for watch parties (the concept mockup's
@@ -31,7 +32,7 @@ function Tile({ stream, label, isSelf, muted }) {
         <>
           {/* voice-only: hidden element still plays the audio */}
           {stream && !isSelf && <video autoPlay playsInline ref={(el) => { if (el && el.srcObject !== stream) el.srcObject = stream; }} className="hidden" />}
-          <div className="grid h-full w-full place-items-center text-lg" style={{ color: "var(--brand)" }}>🎙</div>
+          <div className="grid h-full w-full place-items-center" style={{ color: "var(--brand)" }}><Mic size={18} aria-hidden /></div>
         </>
       )}
       <span className="absolute bottom-1 left-1 max-w-[90%] truncate rounded px-1 py-0.5 text-[9px] font-bold" style={{ background: "rgba(0,0,0,.7)", color: "#fff" }}>
@@ -187,8 +188,8 @@ export default function PartyStage({ socket, partyId, connected }) {
       {!onStage ? (
         <div className="mt-2">
           <div className="flex gap-2">
-            <button onClick={() => joinStage(true)} className="btn-brand flex-1 rounded-lg py-1.5 text-xs">🎥 Join with camera</button>
-            <button onClick={() => joinStage(false)} className="flex-1 rounded-lg py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>🎙 Voice only</button>
+            <button onClick={() => joinStage(true)} className="btn-brand flex-1 rounded-lg py-1.5 text-xs"><span className="inline-flex items-center gap-1.5"><Video size={13} aria-hidden /> Join with camera</span></button>
+            <button onClick={() => joinStage(false)} className="flex-1 rounded-lg py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}><span className="inline-flex items-center gap-1.5"><Mic size={13} aria-hidden /> Voice only</span></button>
           </div>
           <p className="mt-2 text-[10px]" style={{ color: "var(--muted-2)" }}>Peer-to-peer — your video goes straight to your friends, never through our servers.</p>
         </div>
@@ -199,8 +200,8 @@ export default function PartyStage({ socket, partyId, connected }) {
             {peers.map((p) => <Tile key={p.sid} stream={p.stream} label={p.name} />)}
           </div>
           <div className="mt-2 flex gap-2">
-            {hasCam && <button onClick={() => toggle("cam")} className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: camOn ? "var(--brand)" : "var(--muted)" }}>{camOn ? "🎥 Cam on" : "🎥 Cam off"}</button>}
-            <button onClick={() => toggle("mic")} className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: micOn ? "var(--brand)" : "var(--muted)" }}>{micOn ? "🎙 Mic on" : "🎙 Muted"}</button>
+            {hasCam && <button onClick={() => toggle("cam")} className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: camOn ? "var(--brand)" : "var(--muted)" }}><span className="inline-flex items-center gap-1.5">{camOn ? <Video size={12} aria-hidden /> : <VideoOff size={12} aria-hidden />} {camOn ? "Cam on" : "Cam off"}</span></button>}
+            <button onClick={() => toggle("mic")} className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: micOn ? "var(--brand)" : "var(--muted)" }}><span className="inline-flex items-center gap-1.5">{micOn ? <Mic size={12} aria-hidden /> : <MicOff size={12} aria-hidden />} {micOn ? "Mic on" : "Muted"}</span></button>
             <button onClick={leaveStage} className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold" style={{ border: "1px solid var(--coral)", color: "var(--coral)" }}>Leave stage</button>
           </div>
         </>
