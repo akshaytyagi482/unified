@@ -17,7 +17,7 @@ function fmt(n) {
 
 export default function ProfileView({ user, achievements, videos = [], presence = null }) {
   const { isVip } = useTheme();
-  const [tab, setTab] = useState("Playlists");
+  const [tab, setTab] = useState("Overview");
   const [pubFriends, setPubFriends] = useState([]);
   const [me, setMe] = useState(null);
   const [profile, setProfile] = useState(user);
@@ -39,7 +39,7 @@ export default function ProfileView({ user, achievements, videos = [], presence 
   }, [profile.handle]);
   const isMe = !!(me && me.handle === profile.handle);
   const userVideos = videos.filter((v) => v.channelHandle === profile.handle);
-  const tabs = ["Friends", ...TABS, ...(userVideos.length ? ["Videos"] : []), ...(isMe ? ["History"] : [])];
+  const tabs = ["Overview", "Friends", ...TABS, ...(userVideos.length ? ["Videos"] : []), ...(isMe ? ["History"] : [])];
 
   const presenceState = presence?.presence === "watching" ? "watching" : presence ? "online" : "offline";
   const presenceLabel = presenceState === "watching" ? "Watching now" : presenceState === "online" ? "Online" : "Offline";
@@ -190,9 +190,7 @@ export default function ProfileView({ user, achievements, videos = [], presence 
               <label className="block"><span className="mb-1 block text-[11px] font-semibold" style={{ color: "var(--muted)" }}>Description</span><textarea value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} rows={2} placeholder="Tell people about you" className="field resize-y" /></label>
               <div className="flex gap-2"><button onClick={saveProfile} className="btn-brand rounded-lg px-4 py-1.5 text-sm">Save</button><button onClick={() => setEditing(false)} className="rounded-lg px-4 py-1.5 text-sm" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>Cancel</button></div>
             </div>
-          ) : (
-            <p className="mt-2 max-w-lg text-sm" style={{ color: "var(--muted)" }}>{profile.bio || "No bio yet."}</p>
-          )}
+          ) : null}
           {note && <div className="mt-1 text-[11px]" style={{ color: "var(--brand)" }}>{note}</div>}
           {isMe && me?.hasEmail && !me.emailVerified && (
             <div className="mt-2 flex items-center gap-2 rounded-lg px-3 py-2 text-[11px]" style={{ background: "var(--panel-2)", border: "1px solid var(--line)", color: "var(--muted)" }}>
@@ -228,6 +226,83 @@ export default function ProfileView({ user, achievements, videos = [], presence 
       <div className="flex gap-2 border-b pb-2" style={{ borderColor: "var(--line)" }}>
         {tabs.map((t) => <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
       </div>
+
+      {tab === "Overview" && (
+        <div className="space-y-5">
+          <div className="card p-5">
+            <h2 className="font-display text-base font-bold" style={{ color: "var(--brand)" }}>About me</h2>
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+              {profile.bio || (isMe ? "No bio yet — hit Edit profile and tell people what you're into." : "No bio yet.")}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="card p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold" style={{ color: "var(--brand)" }}>Friends</h2>
+                <button onClick={() => setTab("Friends")} className="text-xs" style={{ color: "var(--muted)" }}>See all ({pubFriends.length})</button>
+              </div>
+              {pubFriends.length === 0 ? (
+                <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>No friends to show yet.</p>
+              ) : (
+                <div className="mt-3 flex gap-4 overflow-x-auto pb-1">
+                  {pubFriends.slice(0, 5).map((f) => (
+                    <Link key={f.handle} href={`/u/${f.handle}`} className="w-16 shrink-0 text-center">
+                      {f.avatar
+                        ? <img src={f.avatar} alt="" className="mx-auto h-14 w-14 rounded-full object-cover" style={{ border: "2px solid var(--line-2)" }} />
+                        : <span className="mx-auto grid h-14 w-14 place-items-center rounded-full text-lg font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(f.name || f.handle).charAt(0).toUpperCase()}</span>}
+                      <div className="mt-1 truncate text-[11px] font-semibold">{f.name || f.handle}</div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="card p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold" style={{ color: "var(--brand)" }}>Subscriptions</h2>
+                <button onClick={() => setTab("Subscriptions")} className="text-xs" style={{ color: "var(--muted)" }}>See all ({subscriptions.length})</button>
+              </div>
+              {subscriptions.length === 0 ? (
+                <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>No public subscriptions yet.</p>
+              ) : (
+                <div className="mt-3 flex gap-4 overflow-x-auto pb-1">
+                  {subscriptions.slice(0, 5).map((s) => (
+                    <Link key={s.channelId} href={`/channel/${s.channelId}`} className="w-16 shrink-0 text-center">
+                      {s.channelAvatar
+                        ? <img src={s.channelAvatar} alt="" className="mx-auto h-14 w-14 rounded-full object-cover" style={{ border: "2px solid var(--line-2)" }} />
+                        : <span className="mx-auto grid h-14 w-14 place-items-center rounded-full text-lg font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(s.channelTitle || "?").charAt(0).toUpperCase()}</span>}
+                      <div className="mt-1 truncate text-[11px] font-semibold">{s.channelTitle}</div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="card p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-bold" style={{ color: "var(--brand)" }}>Public Playlists</h2>
+              <button onClick={() => setTab("Playlists")} className="text-xs" style={{ color: "var(--muted)" }}>See all ({playlists.length})</button>
+            </div>
+            {playlists.length === 0 ? (
+              <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>{isMe ? "No playlists yet — create one from the Playlists tab." : "No public playlists yet."}</p>
+            ) : (
+              <div className="mt-3 flex gap-4 overflow-x-auto pb-1">
+                {playlists.slice(0, 4).map((p) => (
+                  <button key={p._id} onClick={() => setTab("Playlists")} className="w-48 shrink-0 text-left">
+                    <div className="relative aspect-video w-full overflow-hidden rounded-xl" style={{ background: "var(--panel-3)", border: "1px solid var(--line)" }}>
+                      {p.videos?.[0]?.thumbnail && <img src={p.videos[0].thumbnail} alt="" className="h-full w-full object-cover" />}
+                      <span className="absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-mono text-[10px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>{p.videos?.length || 0} videos</span>
+                    </div>
+                    <div className="mt-1.5 truncate text-xs font-semibold">{p.title}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {tab === "Friends" && (
         pubFriends.length === 0 ? <Empty text={isMe ? "No friends yet — invite someone from the friends panel." : "No friends to show yet."} /> : (
