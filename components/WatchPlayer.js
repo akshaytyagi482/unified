@@ -38,6 +38,34 @@ function clock(s) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
 }
 
+function timeAgo(dateStr) {
+  if (!dateStr) return "";
+  const ms = Date.now() - new Date(dateStr).getTime();
+  if (!isFinite(ms) || ms < 0) return "";
+  const d = Math.floor(ms / 86400000);
+  if (d < 1) return "today";
+  if (d < 30) return `${d} day${d === 1 ? "" : "s"} ago`;
+  if (d < 365) { const m = Math.floor(d / 30); return `${m} month${m === 1 ? "" : "s"} ago`; }
+  const y = Math.floor(d / 365);
+  return `${y} year${y === 1 ? "" : "s"} ago`;
+}
+
+function fmtCount(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(n || 0);
+}
+
+// Hashtags in descriptions become search links (the mockup's #kingkrool tags).
+function Description({ text }) {
+  const parts = String(text).split(/(#[\p{L}\p{N}_]+)/u);
+  return parts.map((part, i) =>
+    part.startsWith("#") && part.length > 1
+      ? <Link key={i} href={`/search?q=${encodeURIComponent(part.slice(1))}`} style={{ color: "var(--brand)" }}>{part}</Link>
+      : <span key={i}>{part}</span>
+  );
+}
+
 function Avatar({ src, name, size = "h-10 w-10" }) {
   return src ? <img src={src} alt="" className={`${size} rounded-full object-cover`} /> : <span className={`grid ${size} place-items-center rounded-full text-sm font-bold`} style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(name || "?").charAt(0).toUpperCase()}</span>;
 }
@@ -88,6 +116,9 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   const [suggestions, setSuggestions] = useState([]); // member picks awaiting host approval
   const [rating, setRating] = useState({ likes: 0, dislikes: 0, myRating: null });
   const [theater, setTheater] = useState(false); // wide-player layout
+  const [myFriends, setMyFriends] = useState([]); // presence-annotated
+  const [waved, setWaved] = useState({}); // handle -> true after waving
+  const [descOpen, setDescOpen] = useState(false);
   const queueRef = useRef([]);
   const isHostRef = useRef(false);
   const socketRef = useRef(null);
@@ -159,7 +190,15 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
     if (!me) return;
     fetch("/api/playlists", { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setPlaylists(d.playlists || []); }).catch(() => {});
     fetch("/api/messages", { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setConvos(d.conversations || []); }).catch(() => {});
+    fetch("/api/friends", { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setMyFriends(d.friends || []); }).catch(() => {});
   }, [me]);
+  // Friends watching THIS video right now, and friends online to invite.
+  const friendsWatchingThis = myFriends.filter((f) => f.presence === "watching" && f.watching === video.slug && f.handle !== me?.handle);
+  const friendsOnline = myFriends.filter((f) => (f.presence || "offline") !== "offline");
+  const wave = async (f) => {
+    setWaved((w) => ({ ...w, [f.handle]: true }));
+    await fetch("/api/wave", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ toHandle: f.handle, slug: video.slug, title: video.title }) }).catch(() => {});
+  };
   useEffect(() => {
     if (!video.channelId) return;
     fetch("/api/subscribe?channelId=" + encodeURIComponent(video.channelId), { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setSubscribed(!!d.subscribed); }).catch(() => {});
@@ -465,19 +504,49 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
         </div>
 
         {!partyOpen && (
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <button onClick={() => { setPartyOpen(true); if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {}); }} className="btn-brand rounded-xl px-5 py-2.5 text-sm">Start a watch party</button>
-            {me?.handle && (
-              <label className="flex cursor-pointer items-center gap-1.5 text-xs" style={{ color: "var(--muted)" }}>
-                <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--brand)]" />
-                List publicly — anyone on YouToo can join
-              </label>
-            )}
+          <div className="card mt-3 flex flex-wrap items-center gap-4 p-4">
+            <div className="min-w-0 flex-1">
+              <div className="font-display text-sm font-bold">Start a Watch Party</div>
+              <p className="mt-0.5 text-xs" style={{ color: "var(--muted)" }}>Watch, chat and react together in real time.</p>
+              {me?.handle && (
+                <label className="mt-2 flex cursor-pointer items-center gap-1.5 text-xs" style={{ color: "var(--muted)" }}>
+                  <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--brand)]" />
+                  List publicly — anyone on YouToo can join
+                </label>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              {friendsOnline.length > 0 && (
+                <span className="flex -space-x-2" title={`${friendsOnline.length} friend${friendsOnline.length === 1 ? "" : "s"} online now`}>
+                  {friendsOnline.slice(0, 4).map((f) => (
+                    f.avatar
+                      ? <img key={f.handle} src={f.avatar} alt={f.name || f.handle} className="h-8 w-8 rounded-full object-cover" style={{ border: "2px solid var(--bg)" }} />
+                      : <span key={f.handle} className="grid h-8 w-8 place-items-center rounded-full text-[11px] font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)", border: "2px solid var(--bg)" }}>{(f.name || f.handle).charAt(0).toUpperCase()}</span>
+                  ))}
+                  {friendsOnline.length > 4 && <span className="grid h-8 w-8 place-items-center rounded-full text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)", border: "2px solid var(--bg)" }}>+{friendsOnline.length - 4}</span>}
+                </span>
+              )}
+              <button onClick={() => { setPartyOpen(true); if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {}); }} className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm">Start Party 🎉</button>
+            </div>
           </div>
         )}
 
         <div className="mt-4">
           <h1 className="font-display text-xl font-bold leading-snug">{nowPlaying?.title || video.title}</h1>
+          {friendsWatchingThis.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {friendsWatchingThis.slice(0, 3).map((f) => (
+                <span key={f.handle} className="flex items-center gap-2 rounded-full py-1 pl-1.5 pr-2 text-[11px]" style={{ background: "var(--panel-2)", border: "1px solid var(--line-2)" }}>
+                  <span className="presence-dot presence-watching" />
+                  <Link href={`/u/${f.handle}`} className="font-semibold">{f.name || f.handle}</Link>
+                  <span style={{ color: "var(--muted)" }}>is watching too</span>
+                  <button onClick={() => wave(f)} disabled={waved[f.handle]} title={`Wave at ${f.name || f.handle}`} aria-label={`Wave at ${f.name || f.handle}`} className="rounded-full px-1.5 disabled:opacity-60" style={{ background: "var(--panel-3)" }}>
+                    {waved[f.handle] ? "✓ 👋" : "👋"}
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           {partyOpen && roster.length > 0 && (
             <div className="mt-2 flex items-center gap-2.5">
               <span className="flex -space-x-2">
@@ -497,7 +566,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
           )}
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <Link href={channelHref}><Avatar src={video.channelAvatar} name={video.channelName} /></Link>
-            <div className="min-w-0 flex-1"><Link href={channelHref} className="text-sm font-semibold">{video.channelName}</Link><div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{(video.views || 0).toLocaleString()} views</div></div>
+            <div className="min-w-0 flex-1"><Link href={channelHref} className="text-sm font-semibold">{video.channelName}</Link><div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{video.channelSubscriberCount ? `${fmtCount(video.channelSubscriberCount)} subscribers` : `${(video.views || 0).toLocaleString()} views`}</div></div>
             <div className="relative flex flex-wrap items-center gap-2">
               <span className="flex overflow-hidden rounded-full" style={{ border: "1px solid var(--line-2)" }}>
                 <button onClick={() => rate("like")} className="px-3 py-1.5 text-xs font-semibold" style={{ color: rating.myRating === "like" ? "var(--brand)" : "var(--muted)" }} aria-label="Like this video">
@@ -514,7 +583,23 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
               {playlistOpen && <div className="absolute right-0 top-9 z-20 w-56 overflow-hidden rounded-xl p-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)", boxShadow: "0 12px 40px rgba(0,0,0,.35)" }}>{playlists.length ? playlists.map((p) => <button key={p._id} onClick={() => addToPlaylist(p)} className="block w-full rounded-lg px-2 py-2 text-left text-xs hover:bg-white/5">{p.title}</button>) : <div className="px-2 py-2 text-xs" style={{ color: "var(--muted)" }}>Create a playlist from your profile first.</div>}</div>}
             </div>
           </div>
-          {video.description && <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--muted)" }}>{video.description}</p>}
+          <div className="mt-3 rounded-xl px-3.5 py-3" style={{ background: "var(--panel-2)" }}>
+            <div className="font-mono text-[11px] font-semibold" style={{ color: "var(--ink)" }}>
+              {(video.views || 0).toLocaleString()} views{video.publishedAt ? ` · ${timeAgo(video.publishedAt)}` : ""}
+            </div>
+            {video.description && (
+              <>
+                <p className={`mt-1.5 whitespace-pre-line text-sm leading-relaxed ${descOpen ? "" : "line-clamp-3"}`} style={{ color: "var(--muted)" }}>
+                  <Description text={video.description} />
+                </p>
+                {video.description.length > 160 && (
+                  <button onClick={() => setDescOpen((v) => !v)} className="mt-1 text-xs font-semibold" style={{ color: "var(--brand)" }}>
+                    {descOpen ? "Show less" : "...more"}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
 
