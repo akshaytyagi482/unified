@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useSocket } from "@/lib/useSocket";
 
 function fmt(n) {
   if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
@@ -13,6 +14,7 @@ function fmt(n) {
 function Results() {
   const params = useSearchParams();
   const router = useRouter();
+  const socket = useSocket();
   const q = params.get("q") || "";
   const [term, setTerm] = useState(q);
   const [debouncedTerm, setDebouncedTerm] = useState(q);
@@ -20,6 +22,26 @@ function Results() {
   const [data, setData] = useState({ videos: [], channels: [], clubs: [], users: [], nextVideo: null, nextChannel: null });
   const [loading, setLoading] = useState(false);
   const [moreLoading, setMoreLoading] = useState(false);
+
+  // If the visitor is hosting an active watch party (kept alive by the dock),
+  // search results offer one-tap "add to the party playlist".
+  const [hostPartyId, setHostPartyId] = useState(null);
+  const [toast, setToast] = useState("");
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("youtoo-active-party");
+      const hostOf = sessionStorage.getItem("youtoo-party-host");
+      if (!saved || !hostOf) return;
+      const partyId = new URL(JSON.parse(saved).url, window.location.origin).searchParams.get("party");
+      if (partyId && partyId === hostOf) setHostPartyId(partyId);
+    } catch {}
+  }, []);
+  const addToParty = (v) => {
+    if (!hostPartyId || !socket) return;
+    socket.emit("party:queue-add", { partyId: hostPartyId, video: { youtubeId: v.youtubeId, slug: v.slug || v.youtubeId, title: v.title, thumbnail: v.thumbnail } });
+    setToast(`Added to party playlist: ${v.title}`);
+    setTimeout(() => setToast(""), 2500);
+  };
 
   useEffect(() => { setTerm(q); }, [q]);
   useEffect(() => {
@@ -97,7 +119,7 @@ function Results() {
               <button onClick={() => setTab("video")} className="chip" data-active={tab === "video" ? "true" : "false"}>Videos</button>
               <button onClick={() => setTab("channel")} className="chip" data-active={tab === "channel" ? "true" : "false"}>Channels</button>
             </div>
-            {tab === "video" ? <VideoResults videos={data.videos} error={data.videoError} /> : <ChannelResults channels={data.channels} error={data.channelError} />}
+            {tab === "video" ? <VideoResults videos={data.videos} error={data.videoError} onAddToParty={hostPartyId && socket ? addToParty : null} /> : <ChannelResults channels={data.channels} error={data.channelError} />}
             {nextToken && (
               <button onClick={showMore} disabled={moreLoading} className="mt-4 rounded-xl px-4 py-2 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>
                 {moreLoading ? "Loading..." : "Show more"}
@@ -109,11 +131,16 @@ function Results() {
           {data?.users?.length > 0 && <People users={data.users} />}
         </div>
       )}
+      {toast && (
+        <div className="fixed bottom-24 left-1/2 z-[70] -translate-x-1/2 rounded-full px-4 py-2 text-xs font-semibold shadow-lg lg:bottom-8" style={{ background: "var(--brand)", color: "var(--brand-ink)" }} role="status">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
 
-function VideoResults({ videos, error }) {
+function VideoResults({ videos, error, onAddToParty }) {
   if (error) return <p className="text-sm" style={{ color: "var(--muted)" }}>Video search is unavailable right now.</p>;
   if (!videos?.length) return <p className="text-sm" style={{ color: "var(--muted)" }}>No videos matched.</p>;
   return (
@@ -121,7 +148,20 @@ function VideoResults({ videos, error }) {
       {videos.map((v) => (
         <Link key={v.slug} href={"/watch/" + v.slug} className="group">
           <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
-            <img src={v.thumbnail} alt="" loading="lazy" className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <div className="relative">
+              <img src={v.thumbnail} alt="" loading="lazy" className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              {onAddToParty && (
+                <button
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAddToParty(v); }}
+                  className="absolute bottom-2 right-2 rounded-full px-2.5 py-1 text-[11px] font-bold shadow"
+                  style={{ background: "var(--brand)", color: "var(--brand-ink)" }}
+                  title="Add to your watch party's playlist"
+                  aria-label={`Add ${v.title} to your watch party playlist`}
+                >
+                  + Party
+                </button>
+              )}
+            </div>
             <div className="flex gap-3 p-3">
               {v.channelAvatar ? <img src={v.channelAvatar} alt="" className="h-9 w-9 rounded-full object-cover" /> : <span className="grid h-9 w-9 place-items-center rounded-full text-xs font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(v.channelName || "?").charAt(0).toUpperCase()}</span>}
               <div className="min-w-0">

@@ -238,10 +238,19 @@ io.on("connection", (socket) => {
   });
 
   // ---------- Party playlist (host curates; playback advances for everyone) ----------
+  // Host authority follows the verified identity, not a specific socket: the
+  // host may act from another page (e.g. search) while the dock's iframe
+  // holds their party membership.
+  const hostActor = (party) => {
+    if (!party) return null;
+    const handle = socket.data.user?.handle || party.members.get(socket.id)?.handle || presence.get(socket.id)?.handle;
+    if (!handle || handle !== party.hostHandle) return null;
+    return { handle, name: socket.data.user?.name || party.members.get(socket.id)?.name || handle };
+  };
   socket.on("party:queue-add", ({ partyId, video }) => {
     const party = parties.get(partyId);
-    const requester = party?.members.get(socket.id);
-    if (!party || requester?.handle !== party.hostHandle) return;
+    const requester = hostActor(party);
+    if (!requester) return;
     if ((party.queue?.length || 0) >= 50) return;
     const item = sanitizeVideo(video);
     if (!item?.youtubeId) return;
@@ -253,16 +262,14 @@ io.on("connection", (socket) => {
   });
   socket.on("party:queue-remove", ({ partyId, id }) => {
     const party = parties.get(partyId);
-    const requester = party?.members.get(socket.id);
-    if (!party || requester?.handle !== party.hostHandle) return;
+    if (!hostActor(party)) return;
     party.queue = (party.queue || []).filter((x) => x.id !== id);
     io.to(partyId).emit("party:queue", { queue: party.queue });
     savePartyState(partyId, party);
   });
   socket.on("party:play", ({ partyId, id }) => {
     const party = parties.get(partyId);
-    const requester = party?.members.get(socket.id);
-    if (!party || requester?.handle !== party.hostHandle) return;
+    if (!hostActor(party)) return;
     const item = (party.queue || []).find((x) => x.id === id);
     if (!item) return;
     party.queue = party.queue.filter((x) => x.id !== id);

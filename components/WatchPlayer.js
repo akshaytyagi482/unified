@@ -83,6 +83,8 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const [queue, setQueue] = useState([]); // party playlist (host curates)
   const [nowPlaying, setNowPlaying] = useState(null); // set when the party advances
   const [queueDraft, setQueueDraft] = useState("");
+  const [queueResults, setQueueResults] = useState([]); // in-sidebar search results
+  const [queueSearching, setQueueSearching] = useState(false);
   const queueRef = useRef([]);
   const isHostRef = useRef(false);
   const socketRef = useRef(null);
@@ -105,7 +107,7 @@ export default function WatchPlayer({ video, initialParty = "" }) {
     try { sessionStorage.setItem("youtoo-active-party", JSON.stringify({ url: `${window.location.origin}/watch/${video.slug}?party=${encodeURIComponent(partyId)}` })); } catch {}
   }, [partyOpen, partyId, video.slug]);
   const endPartySession = () => {
-    try { sessionStorage.removeItem("youtoo-active-party"); } catch {}
+    try { sessionStorage.removeItem("youtoo-active-party"); sessionStorage.removeItem("youtoo-party-host"); } catch {}
     // Inside the dock's iframe, tell the parent so the dock closes too.
     try { if (window.self !== window.top) window.parent.postMessage({ type: "youtoo:party-left" }, window.location.origin); } catch {}
   };
@@ -321,19 +323,47 @@ export default function WatchPlayer({ video, initialParty = "" }) {
   const kickMember = (handle) => socket?.emit("party:kick", { partyId, handle });
   const isHost = Boolean(me?.handle && me.handle === hostHandle);
   useEffect(() => { isHostRef.current = isHost; }, [isHost]);
-
-  const addToQueue = async () => {
-    const id = parseYouTubeId(queueDraft.trim());
-    if (!id) { setCopyNote("Paste a YouTube link or video id."); setTimeout(() => setCopyNote(""), 2500); return; }
-    setQueueDraft("");
-    // Best-effort metadata (works when the YouTube API key is set); the id
-    // alone is enough to play.
-    let meta = { title: "YouTube video", thumbnail: ytThumb(id), slug: id };
+  // Other pages (e.g. search) check this flag to offer "add to party playlist".
+  useEffect(() => {
     try {
-      const d = await fetch("/api/videos?slug=" + encodeURIComponent(id), { credentials: "same-origin" }).then((r) => r.json());
-      if (d?.video?.title) meta = { title: d.video.title, thumbnail: d.video.thumbnail || ytThumb(id), slug: d.video.slug || id };
+      if (partyOpen && isHost) sessionStorage.setItem("youtoo-party-host", partyId);
+      else if (sessionStorage.getItem("youtoo-party-host") === partyId) sessionStorage.removeItem("youtoo-party-host");
     } catch {}
-    socket?.emit("party:queue-add", { partyId, video: { youtubeId: id, ...meta } });
+  }, [isHost, partyOpen, partyId]);
+
+  // Queue by pasted link OR by search: a YouTube link/id adds directly,
+  // anything else searches and shows pick-to-add results.
+  const addToQueue = async () => {
+    const input = queueDraft.trim();
+    if (!input) return;
+    const id = parseYouTubeId(input);
+    if (id) {
+      setQueueDraft("");
+      setQueueResults([]);
+      // Best-effort metadata (works when the YouTube API key is set); the id
+      // alone is enough to play.
+      let meta = { title: "YouTube video", thumbnail: ytThumb(id), slug: id };
+      try {
+        const d = await fetch("/api/videos?slug=" + encodeURIComponent(id), { credentials: "same-origin" }).then((r) => r.json());
+        if (d?.video?.title) meta = { title: d.video.title, thumbnail: d.video.thumbnail || ytThumb(id), slug: d.video.slug || id };
+      } catch {}
+      socket?.emit("party:queue-add", { partyId, video: { youtubeId: id, ...meta } });
+      return;
+    }
+    setQueueSearching(true);
+    try {
+      const d = await fetch("/api/youtube?type=video&q=" + encodeURIComponent(input), { credentials: "same-origin" }).then((r) => r.json());
+      if (d?.videos?.length) setQueueResults(d.videos.slice(0, 6));
+      else { setQueueResults([]); setCopyNote(d?.missingKey ? "Search needs a YouTube API key — paste a link instead." : "Nothing found — try different words."); setTimeout(() => setCopyNote(""), 3000); }
+    } catch {
+      setQueueResults([]);
+    } finally {
+      setQueueSearching(false);
+    }
+  };
+  const queueResult = (v) => {
+    socket?.emit("party:queue-add", { partyId, video: { youtubeId: v.youtubeId, slug: v.slug || v.youtubeId, title: v.title, thumbnail: v.thumbnail } });
+    setQueueResults((rows) => rows.filter((x) => x.youtubeId !== v.youtubeId));
   };
   const playQueued = (item) => socket?.emit("party:play", { partyId, id: item.id });
   const removeQueued = (item) => socket?.emit("party:queue-remove", { partyId, id: item.id });
@@ -447,8 +477,26 @@ export default function WatchPlayer({ video, initialParty = "" }) {
           </div>
           {isHost && (
             <div className="mt-2 flex gap-2">
-              <input value={queueDraft} onChange={(e) => setQueueDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addToQueue()} placeholder="Paste a YouTube link to queue" className="field min-w-0 text-xs" />
-              <button onClick={addToQueue} className="btn-brand shrink-0 rounded-lg px-3 text-xs">Add</button>
+              <input value={queueDraft} onChange={(e) => setQueueDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addToQueue()} placeholder="Search or paste a YouTube link" className="field min-w-0 text-xs" />
+              <button onClick={addToQueue} disabled={queueSearching} className="btn-brand shrink-0 rounded-lg px-3 text-xs disabled:opacity-50">{queueSearching ? "…" : "Add"}</button>
+            </div>
+          )}
+          {isHost && queueResults.length > 0 && (
+            <div className="mt-2 space-y-1.5 rounded-lg p-2" style={{ background: "var(--panel-3)" }}>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold" style={{ color: "var(--muted)" }}>Search results</span>
+                <button onClick={() => setQueueResults([])} className="text-[10px]" style={{ color: "var(--muted)" }} aria-label="Close search results">✕</button>
+              </div>
+              {queueResults.map((v) => (
+                <div key={v.youtubeId} className="flex items-center gap-2">
+                  {v.thumbnail ? <img src={v.thumbnail} alt="" className="h-8 w-14 shrink-0 rounded object-cover" /> : <span className="grid h-8 w-14 shrink-0 place-items-center rounded text-[10px]" style={{ background: "var(--panel-2)" }}>▶</span>}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[11px] font-semibold">{v.title}</div>
+                    <div className="truncate font-mono text-[9px]" style={{ color: "var(--muted-2)" }}>{v.channelName}</div>
+                  </div>
+                  <button onClick={() => queueResult(v)} className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>+ Queue</button>
+                </div>
+              ))}
             </div>
           )}
           {nowPlaying?.title && <div className="mt-2 truncate text-[11px]" style={{ color: "var(--brand)" }}>▶ {nowPlaying.title}</div>}
