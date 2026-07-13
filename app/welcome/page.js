@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Check, Clapperboard, Globe2, MessageCircle, Play, ShieldCheck, Sparkles, Users, Zap } from "lucide-react";
+import WelcomeMode from "@/components/WelcomeMode";
 
 export const metadata = {
   title: { absolute: "YouToo | Watch YouTube Together with Friends (100% Free & No Signup)" },
@@ -31,7 +32,9 @@ export default function WelcomePage() {
 
   return (
     <div className="welcome-page pb-10">
+      <WelcomeMode />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <header className="welcome-header"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6"><Link href="/welcome" className="flex items-center gap-2.5" aria-label="YouToo welcome page"><span className="relative inline-flex h-9 w-9 items-center justify-center"><svg viewBox="0 0 40 40" className="h-9 w-9"><path d="M7 8 L27 20 L7 32 Z" fill="var(--brand-2)" opacity=".55" /><path d="M14 8 L34 20 L14 32 Z" fill="var(--brand)" /></svg></span><span className="font-display text-[22px] font-extrabold tracking-tight">You<span style={{ color: "var(--brand)" }}>too</span></span></Link><div className="flex items-center gap-2"><Link href="/parties" className="hidden rounded-full px-3 py-1.5 text-xs font-semibold sm:inline-flex" style={{ color: "var(--ink)" }}>Live parties</Link><Link href="/login" className="btn-brand rounded-full px-4 py-2 text-xs">Get started</Link></div></div></header>
 
       <section className="welcome-hero relative overflow-hidden rounded-3xl px-5 py-12 sm:px-10 sm:py-16 lg:px-14 lg:py-20">
         <div className="welcome-orb welcome-orb-one" />
