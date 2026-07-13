@@ -32,10 +32,14 @@ export default function LoginForm() {
   const [forgotSent, setForgotSent] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [invite, setInvite] = useState("");
 
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("error");
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("error");
     if (code) setErr(ERRORS[code] || "Something went wrong. Please try again.");
+    const inv = String(params.get("invite") || "").toLowerCase().replace(/^@/, "").trim();
+    if (/^[a-z0-9_]{3,20}$/.test(inv)) { setInvite(inv); setMode("signup"); }
   }, []);
 
   async function submit(e) {
@@ -48,7 +52,7 @@ export default function LoginForm() {
         setForgotSent(true); setBusy(false); return;
       }
       const url = mode === "signup" ? "/api/auth/register" : "/api/auth/login";
-      const payload = mode === "signup" ? { handle, name, password, email } : { handle, password };
+      const payload = mode === "signup" ? { handle, name, password, email, invite: invite || undefined } : { handle, password };
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -95,6 +99,11 @@ export default function LoginForm() {
       </div>
 
       <div className="card p-5">
+        {invite && (
+          <div className="mb-4 rounded-xl px-3 py-2 text-xs" style={{ background: "var(--panel-2)", border: "1px solid var(--line-2)", color: "var(--brand)" }}>
+            🤝 <b>@{invite}</b> invited you — create an account and you&apos;ll be friends automatically.
+          </div>
+        )}
         <div className="mb-4 flex gap-1 rounded-xl p-1" style={{ background: "var(--panel)" }}>
           {tab("signin", "Sign in")}
           {tab("signup", "Create account")}

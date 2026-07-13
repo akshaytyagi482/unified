@@ -66,6 +66,7 @@ export const metadata = {
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
   manifest: "/manifest.webmanifest",
+  verification: { google: "JI8vZEb2gBG0D3YtC-vNA59GGjesfNBS_WaIT_DBh0I" },
 };
 
 export const viewport = {

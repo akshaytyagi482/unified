@@ -33,10 +33,17 @@ export async function POST(req) {
     categoryKey = categoryByKey(typeof b.category === "string" ? b.category : "")?.key || null;
   }
 
-  // Watch history entry — the player sends video details on its first
-  // heartbeat per video, so history records real watching, not page loads.
+  // Watch history entry — rides every heartbeat so the resume position and
+  // progress stay current (history records real watching, not page loads).
   const hist = b.video && typeof b.video === "object" && b.video.slug
-    ? { slug: String(b.video.slug).slice(0, 120), title: String(b.video.title || "").slice(0, 200), thumbnail: String(b.video.thumbnail || "").slice(0, 500), at: new Date() }
+    ? {
+        slug: String(b.video.slug).slice(0, 120),
+        title: String(b.video.title || "").slice(0, 200),
+        thumbnail: String(b.video.thumbnail || "").slice(0, 500),
+        position: Math.max(0, Math.round(Number(b.position) || 0)),
+        duration: Math.max(0, Math.round(Number(b.duration) || 0)),
+        at: new Date(),
+      }
     : null;
 
   const conn = await connectDB();

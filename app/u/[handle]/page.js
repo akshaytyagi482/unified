@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import ProfileView from "@/components/ProfileView";
 import { enrichAchievementStats, getUserByHandle, getAchievements, getVideos } from "@/lib/data";
+import { getPresence } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export default async function ProfilePage({ params }) {
   const { handle } = await params;
-  const [user, videos] = await Promise.all([getUserByHandle(handle), getVideos()]);
+  const [user, videos, presence] = await Promise.all([getUserByHandle(handle), getVideos(), getPresence(handle)]);
   if (!user) notFound();
   const achievements = getAchievements();
 
@@ -39,7 +40,7 @@ export default async function ProfilePage({ params }) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <ProfileView user={await enrichAchievementStats(user)} achievements={achievements} videos={videos} />
+      <ProfileView user={await enrichAchievementStats(user)} achievements={achievements} videos={videos} presence={presence} />
     </>
   );
 }

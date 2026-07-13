@@ -58,6 +58,8 @@ const UserSchema = new mongoose.Schema(
         slug: String,
         title: String,
         thumbnail: String,
+        position: { type: Number, default: 0 }, // seconds — resume point
+        duration: { type: Number, default: 0 }, // seconds — for progress %
         at: { type: Date, default: Date.now },
       },
     ],

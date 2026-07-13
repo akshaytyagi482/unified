@@ -15,9 +15,10 @@ function fmt(n) {
   return String(n || 0);
 }
 
-export default function ProfileView({ user, achievements }) {
+export default function ProfileView({ user, achievements, videos = [], presence = null }) {
   const { isVip } = useTheme();
-  const [tab, setTab] = useState("Playlists");
+  const [tab, setTab] = useState("Overview");
+  const [pubFriends, setPubFriends] = useState([]);
   const [me, setMe] = useState(null);
   const [profile, setProfile] = useState(user);
   const [editing, setEditing] = useState(false);
@@ -32,8 +33,17 @@ export default function ProfileView({ user, achievements }) {
   const viewerAchievements = achievements.filter((a) => a.audience === "viewer");
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
+  useEffect(() => {
+    fetch("/api/friends?owner=" + encodeURIComponent(profile.handle), { credentials: "same-origin" })
+      .then((r) => r.json()).then((d) => { if (d.ok) setPubFriends(d.friends || []); }).catch(() => {});
+  }, [profile.handle]);
   const isMe = !!(me && me.handle === profile.handle);
-  const tabs = isMe ? [...TABS, "History"] : TABS;
+  const userVideos = videos.filter((v) => v.channelHandle === profile.handle);
+  const tabs = ["Overview", "Friends", ...TABS, ...(userVideos.length ? ["Videos"] : []), ...(isMe ? ["History"] : [])];
+
+  const presenceState = presence?.presence === "watching" ? "watching" : presence ? "online" : "offline";
+  const presenceLabel = presenceState === "watching" ? "Watching now" : presenceState === "online" ? "Online" : "Offline";
+  const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : null;
 
   const [history, setHistory] = useState([]);
   useEffect(() => {
@@ -134,7 +144,10 @@ export default function ProfileView({ user, achievements }) {
       </div>
 
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-        {profile.avatar ? <img src={profile.avatar} alt={profile.name} className="h-24 w-24 rounded-full object-cover" style={{ border: `3px solid ${isVip || user.isVip ? "var(--amber)" : "var(--brand)"}` }} /> : <span className="grid h-24 w-24 place-items-center rounded-full text-3xl font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)", border: "3px solid var(--brand)" }}>{(profile.name || profile.handle).charAt(0).toUpperCase()}</span>}
+        <span className="relative shrink-0">
+          {profile.avatar ? <img src={profile.avatar} alt={profile.name} className="h-24 w-24 rounded-full object-cover" style={{ border: `3px solid ${isVip || user.isVip ? "var(--amber)" : "var(--brand)"}` }} /> : <span className="grid h-24 w-24 place-items-center rounded-full text-3xl font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)", border: "3px solid var(--brand)" }}>{(profile.name || profile.handle).charAt(0).toUpperCase()}</span>}
+          <span className={`presence-dot presence-${presenceState} absolute bottom-1 right-1 h-4 w-4`} style={{ outline: "3px solid var(--bg)" }} aria-label={presenceLabel} />
+        </span>
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-2xl font-extrabold">{profile.name}</h1>
@@ -153,7 +166,16 @@ export default function ProfileView({ user, achievements }) {
               )
             )}
           </div>
-          <div className="font-mono text-xs" style={{ color: "var(--muted)" }}>@{profile.handle}</div>
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs" style={{ color: "var(--muted)" }}>
+            <span>@{profile.handle}</span>
+            <span className="flex items-center gap-1.5" style={{ color: presenceState === "offline" ? "var(--muted)" : "var(--online, #4ade80)" }}>
+              <span className={`presence-dot presence-${presenceState}`} /> {presenceLabel}
+            </span>
+            {presenceState === "watching" && presence?.watching && !isMe && (
+              <Link href={`/watch/${encodeURIComponent(presence.watching)}?party=${encodeURIComponent(presence.watching)}`} className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</Link>
+            )}
+            {joined && <span>· 📅 Joined {joined}</span>}
+          </div>
           {editing ? (
             <div className="mt-2 max-w-lg space-y-3">
               <div className="flex items-center gap-3">
@@ -168,9 +190,7 @@ export default function ProfileView({ user, achievements }) {
               <label className="block"><span className="mb-1 block text-[11px] font-semibold" style={{ color: "var(--muted)" }}>Description</span><textarea value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} rows={2} placeholder="Tell people about you" className="field resize-y" /></label>
               <div className="flex gap-2"><button onClick={saveProfile} className="btn-brand rounded-lg px-4 py-1.5 text-sm">Save</button><button onClick={() => setEditing(false)} className="rounded-lg px-4 py-1.5 text-sm" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>Cancel</button></div>
             </div>
-          ) : (
-            <p className="mt-2 max-w-lg text-sm" style={{ color: "var(--muted)" }}>{profile.bio || "No bio yet."}</p>
-          )}
+          ) : null}
           {note && <div className="mt-1 text-[11px]" style={{ color: "var(--brand)" }}>{note}</div>}
           {isMe && me?.hasEmail && !me.emailVerified && (
             <div className="mt-2 flex items-center gap-2 rounded-lg px-3 py-2 text-[11px]" style={{ background: "var(--panel-2)", border: "1px solid var(--line)", color: "var(--muted)" }}>
@@ -182,6 +202,7 @@ export default function ProfileView({ user, achievements }) {
             <div className="mt-2 text-[11px]" style={{ color: "var(--online, var(--brand))" }}>✓ Email verified</div>
           )}
           <div className="mt-3 flex gap-5">
+            <Stat label="Friends" value={pubFriends.length} />
             <Stat label="Hours watched" value={(user.hoursWatched || 0).toLocaleString()} />
             <Stat label="Achievements" value={viewerAchievements.length} />
             <Stat label="Playlists" value={playlists.length} />
@@ -202,9 +223,118 @@ export default function ProfileView({ user, achievements }) {
         </div>
       </div>
 
-      <div className="flex gap-2 border-b pb-2" style={{ borderColor: "var(--line)" }}>
-        {tabs.map((t) => <button key={t} onClick={() => setTab(t)} className="rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
+      <div className="flex gap-2 overflow-x-auto border-b pb-2" style={{ borderColor: "var(--line)" }}>
+        {tabs.map((t) => <button key={t} onClick={() => setTab(t)} className="shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
       </div>
+
+      {tab === "Overview" && (
+        <div className="space-y-5">
+          <div className="card p-5">
+            <h2 className="font-display text-base font-bold" style={{ color: "var(--brand)" }}>About me</h2>
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+              {profile.bio || (isMe ? "No bio yet — hit Edit profile and tell people what you're into." : "No bio yet.")}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="card p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold" style={{ color: "var(--brand)" }}>Friends</h2>
+                <button onClick={() => setTab("Friends")} className="text-xs" style={{ color: "var(--muted)" }}>See all ({pubFriends.length})</button>
+              </div>
+              {pubFriends.length === 0 ? (
+                <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>No friends to show yet.</p>
+              ) : (
+                <div className="mt-3 flex gap-4 overflow-x-auto pb-1">
+                  {pubFriends.slice(0, 5).map((f) => (
+                    <Link key={f.handle} href={`/u/${f.handle}`} className="w-16 shrink-0 text-center">
+                      {f.avatar
+                        ? <img src={f.avatar} alt="" className="mx-auto h-14 w-14 rounded-full object-cover" style={{ border: "2px solid var(--line-2)" }} />
+                        : <span className="mx-auto grid h-14 w-14 place-items-center rounded-full text-lg font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(f.name || f.handle).charAt(0).toUpperCase()}</span>}
+                      <div className="mt-1 truncate text-[11px] font-semibold">{f.name || f.handle}</div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="card p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold" style={{ color: "var(--brand)" }}>Subscriptions</h2>
+                <button onClick={() => setTab("Subscriptions")} className="text-xs" style={{ color: "var(--muted)" }}>See all ({subscriptions.length})</button>
+              </div>
+              {subscriptions.length === 0 ? (
+                <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>No public subscriptions yet.</p>
+              ) : (
+                <div className="mt-3 flex gap-4 overflow-x-auto pb-1">
+                  {subscriptions.slice(0, 5).map((s) => (
+                    <Link key={s.channelId} href={`/channel/${s.channelId}`} className="w-16 shrink-0 text-center">
+                      {s.channelAvatar
+                        ? <img src={s.channelAvatar} alt="" className="mx-auto h-14 w-14 rounded-full object-cover" style={{ border: "2px solid var(--line-2)" }} />
+                        : <span className="mx-auto grid h-14 w-14 place-items-center rounded-full text-lg font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(s.channelTitle || "?").charAt(0).toUpperCase()}</span>}
+                      <div className="mt-1 truncate text-[11px] font-semibold">{s.channelTitle}</div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="card p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-bold" style={{ color: "var(--brand)" }}>Public Playlists</h2>
+              <button onClick={() => setTab("Playlists")} className="text-xs" style={{ color: "var(--muted)" }}>See all ({playlists.length})</button>
+            </div>
+            {playlists.length === 0 ? (
+              <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>{isMe ? "No playlists yet — create one from the Playlists tab." : "No public playlists yet."}</p>
+            ) : (
+              <div className="mt-3 flex gap-4 overflow-x-auto pb-1">
+                {playlists.slice(0, 4).map((p) => (
+                  <button key={p._id} onClick={() => setTab("Playlists")} className="w-48 shrink-0 text-left">
+                    <div className="relative aspect-video w-full overflow-hidden rounded-xl" style={{ background: "var(--panel-3)", border: "1px solid var(--line)" }}>
+                      {p.videos?.[0]?.thumbnail && <img src={p.videos[0].thumbnail} alt="" className="h-full w-full object-cover" />}
+                      <span className="absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-mono text-[10px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>{p.videos?.length || 0} videos</span>
+                    </div>
+                    <div className="mt-1.5 truncate text-xs font-semibold">{p.title}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "Friends" && (
+        pubFriends.length === 0 ? <Empty text={isMe ? "No friends yet — invite someone from the friends panel." : "No friends to show yet."} /> : (
+          <div className="grid grid-cols-3 gap-4 sm:grid-cols-5 lg:grid-cols-7">
+            {pubFriends.map((f) => (
+              <Link key={f.handle} href={`/u/${f.handle}`} className="text-center">
+                {f.avatar
+                  ? <img src={f.avatar} alt="" className="mx-auto h-16 w-16 rounded-full object-cover" style={{ border: "2px solid var(--line-2)" }} />
+                  : <span className="mx-auto grid h-16 w-16 place-items-center rounded-full text-xl font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(f.name || f.handle).charAt(0).toUpperCase()}</span>}
+                <div className="mt-1.5 truncate text-xs font-semibold">{f.name || f.handle}</div>
+                <div className="truncate font-mono text-[10px]" style={{ color: "var(--muted)" }}>@{f.handle}</div>
+              </Link>
+            ))}
+          </div>
+        )
+      )}
+
+      {tab === "Videos" && (
+        <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 xl:grid-cols-3">
+          {userVideos.map((v) => (
+            <Link key={v.slug} href={`/watch/${v.slug}`} className="group">
+              <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
+                <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
+                  {v.thumbnail && <img src={v.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
+                </div>
+              </div>
+              <div className="mt-2 line-clamp-2 text-sm font-semibold">{v.title}</div>
+              <div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{(v.views || 0).toLocaleString()} views</div>
+            </Link>
+          ))}
+        </div>
+      )}
 
       {tab === "Playlists" && (
         <section className="space-y-4">

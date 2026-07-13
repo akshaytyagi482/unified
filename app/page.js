@@ -1,6 +1,7 @@
 import Link from "next/link";
 import VideoGrid from "@/components/VideoGrid";
-import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getSubscriptionFeed, getVideos } from "@/lib/data";
+import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getLikedByFriends, getRecentlyWatched, getSubscriptionFeed, getVideos } from "@/lib/data";
+import { listPublicParties } from "@/lib/redis";
 import { getSession } from "@/lib/auth";
 import { CATEGORIES, categoryByKey } from "@/lib/categories";
 
@@ -13,12 +14,15 @@ export default async function HomePage({ searchParams }) {
   const activeCat = categoryByKey(typeof sp?.cat === "string" ? sp.cat : "")?.key || "";
 
   const session = await getSession();
-  const [videos, friendsWatching, subFeed, friendRecs, myStats] = await Promise.all([
+  const [videos, liveParties, friendsWatching, subFeed, friendRecs, myStats, recentlyWatched, likedByFriends] = await Promise.all([
     getVideos(),
+    listPublicParties(),
     session ? getFriendsWatching(session.handle) : [],
     session ? getSubscriptionFeed(session.handle) : [],
     session ? getFriendRecommendations(session.handle) : [],
     session ? enrichAchievementStats({ handle: session.handle }) : null,
+    session ? getRecentlyWatched(session.handle) : [],
+    session ? getLikedByFriends(session.handle) : [],
   ]);
   const needsFriends = Boolean(session && myStats && (myStats.friendsCount || 0) === 0);
 
@@ -58,6 +62,34 @@ export default async function HomePage({ searchParams }) {
         </div>
       </section>
 
+      {/* Public watch parties happening right now — instant "join in" */}
+      {liveParties.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-center gap-2">
+            <span className="presence-dot presence-watching" />
+            <h2 className="font-display text-lg font-bold">Watch parties live now</h2>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {liveParties.map((p) => (
+              <Link key={p.partyId} href={`/watch/${p.slug}?party=${encodeURIComponent(p.partyId)}`} className="group overflow-hidden rounded-xl2" style={{ border: "1px solid var(--line-2)" }}>
+                <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
+                  {p.thumbnail && <img src={p.thumbnail} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
+                  <span className="absolute left-2 top-2 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>party</span>
+                  <span className="absolute bottom-2 right-2 rounded px-1.5 py-0.5 font-mono text-[11px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>{p.members} watching</span>
+                </div>
+                <div className="p-3">
+                  <div className="truncate text-sm font-semibold">{p.title || "Watch party"}</div>
+                  <div className="mt-0.5 flex items-center justify-between">
+                    <span className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>host @{p.hostHandle}</span>
+                    <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>Join</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Onboarding — the whole platform is friendship-first, so point there */}
       {needsFriends && (
         <section className="card flex flex-wrap items-center gap-4 p-5">
@@ -81,11 +113,57 @@ export default async function HomePage({ searchParams }) {
         {spotlight.length ? <VideoGrid videos={spotlight} /> : <EmptyVideos />}
       </section>
 
+      {/* Continue watching — resumes where you left off */}
+      {recentlyWatched.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-lg font-bold">Continue watching</h2>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {recentlyWatched.map((h) => {
+              const pct = h.duration && h.position ? Math.min(100, Math.round((h.position / h.duration) * 100)) : 0;
+              const resume = pct > 0 && pct < 95 ? `?t=${h.position}` : "";
+              return (
+                <Link key={h.slug + h.at} href={`/watch/${h.slug}${resume}`} className="group w-44 shrink-0">
+                  <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
+                    <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
+                      {h.thumbnail && <img src={h.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
+                      {pct > 0 && <span className="absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-mono text-[10px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>{pct}%</span>}
+                      {pct > 0 && <div className="absolute bottom-0 left-0 h-1" style={{ width: `${pct}%`, background: "var(--brand)" }} />}
+                    </div>
+                  </div>
+                  <div className="mt-1.5 line-clamp-2 text-xs font-semibold">{h.title || h.slug}</div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* From your subscriptions */}
       {subFeed.length > 0 && (
         <section>
           <h2 className="mb-3 font-display text-lg font-bold">From your subscriptions</h2>
           <VideoGrid videos={subFeed} />
+        </section>
+      )}
+
+      {/* Videos your friends actually liked */}
+      {likedByFriends.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-lg font-bold">Liked by your friends</h2>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {likedByFriends.map((v) => (
+              <Link key={v.slug} href={`/watch/${v.slug}`} className="group w-44 shrink-0">
+                <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
+                  <div className="relative aspect-video w-full" style={{ background: "var(--panel-3)" }}>
+                    {v.thumbnail && <img src={v.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
+                    <span className="absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-mono text-[10px]" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>👍 {v.likedByFriends.length}</span>
+                  </div>
+                </div>
+                <div className="mt-1.5 line-clamp-2 text-xs font-semibold">{v.title}</div>
+                <div className="truncate font-mono text-[10px]" style={{ color: "var(--muted)" }}>liked by @{v.likedByFriends[0]}{v.likedByFriends.length > 1 ? ` +${v.likedByFriends.length - 1}` : ""}</div>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 
