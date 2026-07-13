@@ -98,6 +98,7 @@ const siteJsonLd = {
       name: "YouToo",
       url: SITE_URL,
       logo: { "@type": "ImageObject", url: `${SITE_URL}/icon.svg` },
+      sameAs: ["https://discord.gg/6G7anVXcm", "https://paypal.me/youtootech"],
     },
   ],
 };
@@ -127,6 +128,8 @@ export default function RootLayout({ children }) {
                     <a href="/terms" style={{ color: "var(--muted)" }}>Terms</a>
                     <a href="/privacy" style={{ color: "var(--muted)" }}>Privacy</a>
                     <a href="/feedback" style={{ color: "var(--muted)" }}>Feedback</a>
+                    <a href="https://discord.gg/6G7anVXcm" target="_blank" rel="noopener noreferrer" style={{ color: "var(--muted)" }}>Discord</a>
+                    <a href="https://paypal.me/youtootech" target="_blank" rel="noopener noreferrer" style={{ color: "var(--muted)" }}>Support us 💛</a>
                     <span className="opacity-70">Videos are embedded from their original platforms.</span>
                   </div>
                 </footer>
