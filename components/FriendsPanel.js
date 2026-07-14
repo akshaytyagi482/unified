@@ -82,6 +82,7 @@ export default function FriendsPanel({ startOpen = false }) {
       }));
     };
     socket.on("presence:update", onPresence);
+    socket.emit("presence:request");
     return () => socket.off("presence:update", onPresence);
   }, [socket]);
 

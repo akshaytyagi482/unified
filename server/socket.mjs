@@ -61,6 +61,19 @@ const presence = new Map(); // socketId -> { handle, name, watching, presence }
 const parties = new Map(); // partyId -> { anchor, isPlaying, hostHandle, members: Map<socketId, user> }
 const viewers = new Map(); // slug -> Set(socketId)  (local viewer count fallback)
 
+// A user can have the dashboard open in one tab and a video open in another.
+// Clients need one state per person, with "watching" taking precedence over a
+// second tab that is merely online.
+function presenceSnapshot() {
+  const byHandle = new Map();
+  for (const row of presence.values()) {
+    if (!row?.handle) continue;
+    const current = byHandle.get(row.handle);
+    if (!current || (row.presence === "watching" && current.presence !== "watching")) byHandle.set(row.handle, row);
+  }
+  return Array.from(byHandle.values());
+}
+
 async function liveCount(slug, delta) {
   if (redis) return Math.max(0, await redis.incrby(`count:live:${slug}`, delta));
   const set = viewers.get(slug) || new Set();
@@ -72,10 +85,11 @@ async function liveCount(slug, delta) {
 // status; party:<id> lets parties survive a socket-server restart.
 async function mirrorPresence(user) {
   if (!redis || !user?.handle) return;
+  const canonical = presenceSnapshot().find((row) => row.handle === user.handle) || user;
   try {
     await redis.set(
-      `presence:${user.handle}`,
-      JSON.stringify({ handle: user.handle, name: user.name || user.handle, presence: user.presence || "online", watching: user.watching || null, party: user.party || null, ts: Date.now() }),
+      `presence:${canonical.handle}`,
+      JSON.stringify({ handle: canonical.handle, name: canonical.name || canonical.handle, presence: canonical.presence || "online", watching: canonical.watching || null, party: canonical.party || null, ts: Date.now() }),
       "EX", 45
     );
   } catch {}
@@ -83,7 +97,8 @@ async function mirrorPresence(user) {
 async function clearPresence(handle) {
   if (!redis || !handle) return;
   // Another tab may still be connected under the same handle.
-  for (const p of presence.values()) if (p?.handle === handle) return;
+  const remaining = presenceSnapshot().find((p) => p.handle === handle);
+  if (remaining) { await mirrorPresence(remaining); return; }
   try { await redis.del(`presence:${handle}`); } catch {}
 }
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
@@ -202,7 +217,13 @@ io.on("connection", (socket) => {
     // this room carries private dm:inbox and party:kicked events.
     socket.join("user:" + id.handle);
     mirrorPresence(presence.get(socket.id));
-    io.emit("presence:update", Array.from(presence.values()));
+    io.emit("presence:update", presenceSnapshot());
+  });
+  // A panel can mount after another viewer has already announced what they
+  // are watching. Return the current in-memory state on demand so it does
+  // not have to wait for the next heartbeat or depend on Redis mirroring.
+  socket.on("presence:request", () => {
+    socket.emit("presence:update", presenceSnapshot());
   });
   // Accepts a plain slug (legacy) or { slug, party } — party set only when the
   // friend is in an actual watch party, so UIs can offer "Join" vs "Watch".
@@ -215,7 +236,7 @@ io.on("connection", (socket) => {
     p.watching = slug ? String(slug).slice(0, 120) : null;
     p.party = slug ? party : null;
     mirrorPresence(p);
-    io.emit("presence:update", Array.from(presence.values()));
+    io.emit("presence:update", presenceSnapshot());
   });
 
   // ---------- Watch parties (shared anchor only; personal settings stay local) ----------
@@ -476,7 +497,7 @@ io.on("connection", (socket) => {
         io.to("live:" + slug).emit("live:viewers", count);
       }
     }
-    io.emit("presence:update", Array.from(presence.values()));
+    io.emit("presence:update", presenceSnapshot());
   });
 });
 
