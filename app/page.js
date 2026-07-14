@@ -33,32 +33,27 @@ export default async function HomePage({ searchParams }) {
 
   return (
     <div className="space-y-8">
-      {/* Hero */}
+      {/* Compact welcome card — keep the dashboard and videos visible. */}
       <section
-        className="relative overflow-hidden rounded-2xl px-6 py-8 md:px-9 md:py-10"
+        className="card flex flex-wrap items-center gap-4 px-5 py-4"
         style={{
           border: "1px solid var(--line-2)",
-          background:
-            "radial-gradient(700px 300px at 90% 0%, color-mix(in srgb, var(--brand) 16%, transparent), transparent), linear-gradient(180deg, var(--panel-2), var(--panel))",
+          background: "var(--panel)",
         }}
       >
         <span className="font-mono text-[11px] uppercase tracking-widest" style={{ color: "var(--brand)" }}>
-          The sequel to watching alone
+          👋 New to YouToo?
         </span>
-        <h1 className="mt-2 max-w-2xl font-display text-3xl font-extrabold leading-tight md:text-[40px]">
-          Everything you watched. Now with everyone you watch it&nbsp;with.
+        <h1 className="font-display text-base font-bold">
+          Learn how watch parties, clubs, and friends work in under a minute.
         </h1>
-        <p className="mt-3 max-w-xl text-sm" style={{ color: "var(--muted)" }}>
+        <p className="hidden" style={{ color: "var(--muted)" }}>
           Presence, watch parties, channel clubs, bounty boards and timestamp reactions —
           a friendship-first layer over the whole library.
         </p>
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          <Link href={videos[0] ? `/watch/${videos[0].slug}` : "/search"} className="btn-brand rounded-xl px-5 py-2.5 text-sm">
-            Start watching
-          </Link>
-          <Link href="/clubs" className="rounded-xl px-5 py-2.5 text-sm font-semibold"
-            style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>
-            Explore clubs
+        <div className="ml-auto shrink-0">
+          <Link href="/welcome" className="btn-brand rounded-xl px-4 py-2 text-sm">
+            Take the tour
           </Link>
         </div>
       </section>
