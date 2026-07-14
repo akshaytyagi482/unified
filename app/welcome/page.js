@@ -42,10 +42,10 @@ export default function WelcomePage() {
         <div className="relative max-w-3xl">
           <div className="welcome-kicker"><Sparkles size={14} /> The better way to watch together</div>
           <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
-            Watch YouTube together. <span style={{ color: "var(--brand)" }}>Actually together.</span>
+            Watch together. Chat together. <span style={{ color: "var(--brand)" }}>Belong together.</span>
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-relaxed sm:text-lg" style={{ color: "var(--muted)" }}>
-            YouToo is a free watch party platform to sync videos with friends. Start a room, send one link, chat live, and keep every play, pause, and reaction in the moment.
+            YouToo is a free social video platform. Watch YouTube together, chat while you watch, see what friends are watching, join clubs, and build a community around what you love.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/watch/aurora-from-orbit" className="btn-brand inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm"><Play size={16} fill="currentColor" /> Start a watch party</Link>
@@ -66,13 +66,15 @@ export default function WelcomePage() {
 
       <section className="mt-16">
         <div className="max-w-2xl">
-          <p className="font-mono text-xs uppercase tracking-[0.18em]" style={{ color: "var(--brand)" }}>Built for real hangouts</p>
-          <h2 className="mt-3 font-display text-3xl font-bold sm:text-4xl">Everything needed for a great watch party. Nothing getting in the way.</h2>
+          <p className="font-mono text-xs uppercase tracking-[0.18em]" style={{ color: "var(--brand)" }}>What YouToo is</p>
+          <h2 className="mt-3 font-display text-3xl font-bold sm:text-4xl">A place to watch, talk, discover, and build community around video.</h2>
         </div>
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
-          <Feature icon={<Zap size={22} />} title="Stay in sync" text="Play, pause, and seek together without giving up your own captions, quality, speed, or filters." />
-          <Feature icon={<MessageCircle size={22} />} title="Talk while you watch" text="Use party chat, DMs, reactions, and watch-party invitations without leaving the moment." />
-          <Feature icon={<Users size={22} />} title="Bring the whole group" text="See who is in the room, hand over hosting, and keep your friends close across every watch." />
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <Feature icon={<Play size={22} />} title="Watch videos together" text="Sync play, pause, and seeking with the people you invited." />
+          <Feature icon={<MessageCircle size={22} />} title="Chat while watching" text="Send party chat, DMs, reactions, and invitations in the moment." />
+          <Feature icon={<Zap size={22} />} title="See friends watching" text="Know when friends are online and what they are watching alongside." />
+          <Feature icon={<Users size={22} />} title="Join channel clubs" text="Find people who care about the same creators, videos, and interests." />
+          <Feature icon={<Clapperboard size={22} />} title="Build communities" text="Create groups, start conversations, and turn viewers into regulars." />
         </div>
       </section>
 
