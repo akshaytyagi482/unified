@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Bricolage_Grotesque, Inter, Space_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Heart, MessageCircle } from "lucide-react";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import Nav from "@/components/Nav";
@@ -143,6 +144,7 @@ export default function RootLayout({ children }) {
           </div>
         </ThemeProvider>
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
