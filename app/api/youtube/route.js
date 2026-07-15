@@ -9,10 +9,11 @@ export async function GET(req) {
   const type = url.searchParams.get("type") === "channel" ? "channel" : "video";
   const pageToken = (url.searchParams.get("pageToken") || "").trim();
   const channelId = (url.searchParams.get("channelId") || "").trim();
+  const order = (url.searchParams.get("order") || "").trim();
 
   const result = type === "channel"
     ? await searchYouTubeChannels({ q, pageToken })
-    : await getYouTubeVideos({ q, pageToken, channelId });
+    : await getYouTubeVideos({ q, pageToken, channelId, order });
 
   return Response.json({
     ok: result.ok,

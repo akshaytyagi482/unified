@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
-import VideoGrid from "@/components/VideoGrid";
 import { getYouTubeChannel, getYouTubeVideos } from "@/lib/youtubeApi";
+import ChannelSubscribeButton from "@/components/ChannelSubscribeButton";
+import ChannelVideos from "@/components/ChannelVideos";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,9 @@ export async function generateMetadata({ params }) {
   const { id } = await params;
   const channel = await getYouTubeChannel(id);
   if (!channel) return { title: "Channel not found" };
-  const description = (channel.description || `Watch ${channel.title} on YouToo.`).slice(0, 160);
+  const description = (channel.description || `Watch ${channel.title} videos and subscribe on YouToo.`).slice(0, 160);
   return {
-    title: channel.title,
+    title: `${channel.title} — videos & subscribe | YouToo`,
     description,
     alternates: { canonical: `/channel/${id}` },
     openGraph: {
@@ -35,7 +36,7 @@ export default async function ChannelPage({ params }) {
   const { id } = await params;
   const channel = await getYouTubeChannel(id);
   if (!channel) notFound();
-  const result = await getYouTubeVideos({ channelId: id, maxResults: 12 });
+  const initial = await getYouTubeVideos({ channelId: id, maxResults: 10 });
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -67,28 +68,33 @@ export default async function ChannelPage({ params }) {
   return (
     <div className="space-y-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
+
+      <section className="flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center" style={{ background: "linear-gradient(145deg, var(--panel-2), var(--panel))", border: "1px solid var(--line)" }}>
         {channel.channelAvatar ? (
           <img src={channel.channelAvatar} alt="" className="h-24 w-24 rounded-full object-cover" style={{ border: "3px solid var(--brand)" }} />
         ) : (
           <span className="grid h-24 w-24 place-items-center rounded-full text-3xl font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)", border: "3px solid var(--brand)" }}>{channel.title.charAt(0).toUpperCase()}</span>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-3xl font-extrabold">{channel.title}</h1>
           <div className="mt-1 font-mono text-xs" style={{ color: "var(--muted)" }}>{fmt(channel.subscriberCount)} subscribers</div>
           {channel.description && <p className="mt-3 max-w-3xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>{channel.description}</p>}
         </div>
+        <ChannelSubscribeButton
+          channelId={id}
+          channelTitle={channel.title}
+          channelAvatar={channel.channelAvatar}
+          subscriberCount={channel.subscriberCount}
+        />
       </section>
 
       <section>
         <h2 className="mb-3 font-display text-lg font-bold">Videos</h2>
-        {result.videos?.length ? (
-          <VideoGrid videos={result.videos} />
-        ) : (
-          <div className="rounded-xl px-4 py-6 text-sm" style={{ border: "1px solid var(--line)", color: "var(--muted)" }}>
-            No videos available right now.
-          </div>
-        )}
+        <ChannelVideos
+          channelId={id}
+          initialVideos={initial.videos || []}
+          initialToken={initial.nextPageToken || null}
+        />
       </section>
     </div>
   );
