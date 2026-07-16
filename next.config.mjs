@@ -9,14 +9,14 @@ const csp = [
   "default-src 'self'",
   // va.vercel-scripts.com serves the Vercel Analytics debug script in dev;
   // in production the script is first-party (/_vercel/insights/*), covered by 'self'.
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""} https://www.youtube.com https://s.ytimg.com`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""} https://www.youtube.com https://s.ytimg.com https://www.clarity.ms`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "media-src 'self' blob:",
   // 'self' lets the party dock embed the site's own watch page (?embed=1).
   "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
-  "connect-src 'self' https://oauth2.googleapis.com https://openidconnect.googleapis.com ws: wss:",
+  "connect-src 'self' https://oauth2.googleapis.com https://openidconnect.googleapis.com https://us.i.posthog.com https://us-assets.i.posthog.com https://www.clarity.ms ws: wss:",
   "form-action 'self'",
   "frame-ancestors 'self'",
   "base-uri 'self'",
