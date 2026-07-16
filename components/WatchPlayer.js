@@ -73,7 +73,8 @@ function Avatar({ src, name, size = "h-10 w-10" }) {
 }
 
 function WebcamStrip() {
-  const { onStage, peers, localStream, camOn, micOn, hasCam, stage, note, joinStage, leaveStage, toggle } = useWebcamStage();
+  const { onStage, peers, localStream, camOn, micOn, hasCam, stage, note, joinStage, leaveStage, toggle, isEmbed } = useWebcamStage();
+  if (isEmbed) return null;
   if (!onStage) {
     return (
       <div className="card mt-3 p-4">
@@ -594,7 +595,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
   const channelHref = video.channelId ? `/channel/${video.channelId}` : "#";
 
   return (
-    <WebcamStageProvider socket={socket} partyId={partyId} connected={connected}>
+      <WebcamStageProvider socket={socket} partyId={partyId} connected={connected} isEmbed={isEmbed}>
       <div className={`grid gap-6 ${partyOpen && !theater ? "lg:grid-cols-[1fr_320px]" : ""}`}>
         <div>
           <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>
@@ -778,8 +779,6 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
           {copyNote && <div className="mt-2 break-all text-[10px]" style={{ color: "var(--brand)" }}>{copyNote}</div>}
           <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : "local mode - run `npm run socket` for real sync"}</div>
         </div>
-
-        <WebcamStrip />
 
         <div className="card p-4">
           <div className="flex items-center justify-between">

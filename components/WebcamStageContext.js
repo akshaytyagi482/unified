@@ -32,7 +32,7 @@ export function Tile({ stream, label, isSelf, muted }) {
   );
 }
 
-export function WebcamStageProvider({ socket, partyId, connected, children }) {
+export function WebcamStageProvider({ socket, partyId, connected, isEmbed, children }) {
   const [onStage, setOnStage] = useState(false);
   const [peers, setPeers] = useState([]);
   const [localStream, setLocalStream] = useState(null);
@@ -166,7 +166,7 @@ export function WebcamStageProvider({ socket, partyId, connected, children }) {
   const ctx = {
     onStage, peers, localStream, camOn, micOn, hasCam, stage, note,
     joinStage, leaveStage, toggle, flash,
-    socket, partyId, connected,
+    socket, partyId, connected, isEmbed,
   };
 
   return <WebcamStageContext.Provider value={ctx}>{children}</WebcamStageContext.Provider>;
