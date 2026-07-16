@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
-import PartyStage from "@/components/PartyStage";
+import { WebcamStageProvider, useWebcamStage, Tile } from "@/components/WebcamStageContext";
 import { parseYouTubeId, ytThumb } from "@/lib/youtube";
 import { PartyPopper, ThumbsUp, ThumbsDown, Share2, Play, Hand, Check, ChevronUp, ChevronDown, RectangleHorizontal } from "lucide-react";
 import posthog from "posthog-js";
@@ -72,7 +72,41 @@ function Avatar({ src, name, size = "h-10 w-10" }) {
   return src ? <img src={src} alt="" className={`${size} rounded-full object-cover`} /> : <span className={`grid ${size} place-items-center rounded-full text-sm font-bold`} style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(name || "?").charAt(0).toUpperCase()}</span>;
 }
 
-export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
+function WebcamStrip() {
+  const { onStage, peers, localStream, camOn, micOn, hasCam, stage, note, joinStage, leaveStage, toggle } = useWebcamStage();
+  if (!onStage) {
+    return (
+      <div className="card mt-3 p-4">
+        <div className="text-xs font-semibold" style={{ color: "var(--muted)" }}>Cameras &amp; voice</div>
+        <div className="mt-2 flex gap-2">
+          <button onClick={() => joinStage(true)} className="btn-brand flex-1 rounded-lg py-2 text-xs"><span className="inline-flex items-center justify-center gap-1.5">Join with camera</span></button>
+          <button onClick={() => joinStage(false)} className="flex-1 rounded-lg py-2 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Voice only</button>
+        </div>
+        <p className="mt-2 text-[10px]" style={{ color: "var(--muted-2)" }}>Peer-to-peer — your video goes straight to your friends, never through our servers.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="card mt-3 p-4">
+      <div className="flex items-center justify-between">
+        <div className="text-xs font-semibold" style={{ color: "var(--muted)" }}>Cameras &amp; voice</div>
+        <span className="font-mono text-[10px]" style={{ color: "var(--muted-2)" }}>{stage.count}/{stage.cap} on stage</span>
+      </div>
+      {note && <div className="mt-2 text-[11px]" style={{ color: "var(--coral)" }}>{note}</div>}
+      <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <Tile stream={localStream} isSelf />
+        {peers.map((p) => <Tile key={p.sid} stream={p.stream} label={p.name} />)}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {hasCam && <button onClick={() => toggle("cam")} className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: camOn ? "var(--brand)" : "var(--muted)" }}>{camOn ? "Cam on" : "Cam off"}</button>}
+        <button onClick={() => toggle("mic")} className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold" style={{ border: "1px solid var(--line-2)", color: micOn ? "var(--brand)" : "var(--muted)" }}>{micOn ? "Muted" : "Mic on"}</button>
+        <button onClick={leaveStage} className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold" style={{ border: "1px solid var(--coral)", color: "var(--coral)" }}>Leave stage</button>
+      </div>
+    </div>
+  );
+}
+
+export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab = "chat" }) {
   const socket = useSocket();
   const sharedParty = String(initialParty || "").trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
   const partyId = sharedParty || video.slug;
@@ -90,6 +124,9 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   const [me, setMe] = useState(null);
   const meRef = useRef(null);
   const watchedRef = useRef(0); // seconds of real playback not yet reported
+  const [isEmbed, setIsEmbed] = useState(false);
+  const [partyTab, setPartyTab] = useState(tab);
+  useEffect(() => { setPartyTab(tab); }, [tab]);
   const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty));
   const [ready, setReady] = useState(false);
   const [t, setT] = useState(0);
@@ -194,6 +231,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   useEffect(() => {
     if (window.self === window.top) return;
     document.body.dataset.partyEmbed = "true";
+    setIsEmbed(true);
     return () => { delete document.body.dataset.partyEmbed; };
   }, []);
   useEffect(() => {
@@ -556,14 +594,17 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   const channelHref = video.channelId ? `/channel/${video.channelId}` : "#";
 
   return (
-    <div className={`grid gap-6 ${partyOpen && !theater ? "lg:grid-cols-[1fr_320px]" : ""}`}>
-      <div>
-        <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>
-          <div className="aspect-video w-full" style={{ filter: FILTERS[filter] }}><div ref={containerRef} className="h-full w-full" /></div>
-          {!ready && <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm" style={{ color: "var(--muted)" }}>Loading player...</div>}
-        </div>
+    <WebcamStageProvider socket={socket} partyId={partyId} connected={connected}>
+      <div className={`grid gap-6 ${partyOpen && !theater ? "lg:grid-cols-[1fr_320px]" : ""}`}>
+        <div>
+          <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>
+            <div className="aspect-video w-full" style={{ filter: FILTERS[filter] }}><div ref={containerRef} className="h-full w-full" /></div>
+            {!ready && <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm" style={{ color: "var(--muted)" }}>Loading player...</div>}
+          </div>
 
-        <div className="card mt-3 p-3">
+          <WebcamStrip />
+
+          <div className="card mt-3 p-3">
           <div className="mb-1 flex items-center gap-3 text-xs">
             <span className="rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>reactions</span>
             <span className="font-mono" style={{ color: "var(--muted)" }}>{clock(t)} / {clock(dur)}</span>
@@ -738,7 +779,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
           <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : "local mode - run `npm run socket` for real sync"}</div>
         </div>
 
-        <PartyStage socket={socket} partyId={partyId} connected={connected} />
+        <WebcamStrip />
 
         <div className="card p-4">
           <div className="flex items-center justify-between">
@@ -834,5 +875,6 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
         </div>
       </div>}
     </div>
+  </WebcamStageProvider>
   );
 }

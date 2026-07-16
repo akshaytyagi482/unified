@@ -205,5 +205,67 @@ body[data-welcome="true"] > div > header, body[data-welcome="true"] aside, body[
 body[data-welcome="true"] main { width: 100%; max-width: none; padding: 0 1rem 3rem !important; }
 body[data-welcome="true"] .min-h-screen > div > .fixed { display: none; }
 @keyframes welcome-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } } @keyframes welcome-card { from { opacity: 0; transform: translate(30px,30px) rotate(8deg); } to { opacity: 1; transform: rotate(3deg); } } @keyframes welcome-float { 50% { transform: translateY(22px) translateX(-12px); } }
+
+/* ============================================================
+   Redesigned Watch Party interface — right-side panel system.
+   Two independent contexts stacked on the right:
+     - Global Friends Drawer (z-40): global online/offline, toggle in Nav.
+     - Active Party Panel (z-50): chat/playlist/participants, maximize/restore.
+   When the party panel is maximized it slides over the friends drawer
+   (higher z-index + teal border) instead of force-closing it.
+   ============================================================ */
+
+/* Active (open) glow used by the Nav profile icon + friends toggle. */
+.nav-active {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 30%, transparent), 0 0 14px color-mix(in srgb, var(--brand) 45%, transparent);
+}
+
+/* Profile dropdown in the navbar. */
+.nav-profile-menu {
+  position: absolute; right: 0; top: calc(100% + 0.5rem); width: 13rem; overflow: hidden;
+  border-radius: 14px; background: var(--panel); border: 1px solid var(--line-2);
+  box-shadow: 0 16px 44px rgba(0,0,0,.45); z-index: 60;
+}
+.nav-profile-menu a, .nav-profile-menu button {
+  display: flex; width: 100%; align-items: center; gap: .55rem; padding: .65rem .9rem;
+  font-size: .85rem; text-align: left; color: var(--ink); background: transparent;
+}
+.nav-profile-menu a:hover, .nav-profile-menu button:hover { background: var(--panel-2); }
+.nav-profile-menu .divider { height: 1px; background: var(--line); margin: .25rem 0; }
+
+/* Global Friends Drawer — fixed right, toggled, independent of any party. */
+.friends-drawer {
+  position: fixed; top: 57px; right: 0; bottom: 0; width: 20rem; max-width: 92vw;
+  z-index: 40; overflow-y: auto; padding: 1.25rem 1rem;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  border-left: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  transform: translateX(100%); transition: transform .28s ease, box-shadow .28s ease;
+}
+.friends-drawer.open { transform: translateX(0); box-shadow: -18px 0 50px rgba(0,0,0,.35); }
+
+/* Active Party Panel — fixed right overlay driven by the live party. */
+.party-panel {
+  position: fixed; top: 57px; right: 0; bottom: 0; width: 26rem; max-width: 96vw;
+  z-index: 50; overflow: hidden; display: flex; flex-direction: column;
+  background: var(--panel); border-left: 1px solid var(--line-2);
+  transition: width .28s ease, box-shadow .28s ease, border-color .28s ease, transform .28s ease;
+}
+.party-panel.mini { width: 26rem; }
+.party-panel.maximized {
+  z-index: 70; width: min(46rem, 100vw);
+  border: 2px solid var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 28%, transparent), -24px 0 60px rgba(0,0,0,.5);
+}
+
+/* Party panel single-tab strip. */
+.party-tab { flex: 1; padding: .55rem .25rem; font-size: .8rem; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
+.party-tab[data-active="true"] { color: var(--brand); border-bottom-color: var(--brand); }
+.party-tabbar { display: flex; border-bottom: 1px solid var(--line); }
+
+@media (max-width: 700px) {
+  .party-panel, .party-panel.maximized, .friends-drawer { width: 100vw; max-width: 100vw; }
+}
 @media (max-width: 1023px) { .welcome-preview { position: relative; width: min(100%, 36rem); right: auto; bottom: auto; margin: 3rem auto 0; } .welcome-hero { min-height: auto; } }
 @media (max-width: 640px) { .welcome-preview { transform: none; }.welcome-preview-video { height: 10rem; } }

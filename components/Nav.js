@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
+import { User, Users } from "lucide-react";
 import posthog from "posthog-js";
+
+// Lightweight pub/sub so the Nav's "Friends" toggle can control the
+// Global Friends Drawer rendered elsewhere in the tree (layout/right region).
+export function toggleFriendsDrawer() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("youtoo:toggle-friends"));
+}
 
 function Logo() {
   return (
@@ -28,7 +36,16 @@ export default function Nav() {
   const [q, setQ] = useState("");
   const [notifs, setNotifs] = useState({ items: [], unread: 0 });
   const [open, setOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [friendsActive, setFriendsActive] = useState(false);
   const bellRef = useRef(null);
+  const profileRef = useRef(null);
+
+  useEffect(() => {
+    const onToggle = () => setFriendsActive((v) => !v);
+    window.addEventListener("youtoo:toggle-friends", onToggle);
+    return () => window.removeEventListener("youtoo:toggle-friends", onToggle);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -57,7 +74,10 @@ export default function Nav() {
   }, [socket]);
 
   useEffect(() => {
-    const onDoc = (e) => { if (bellRef.current && !bellRef.current.contains(e.target)) setOpen(false); };
+    const onDoc = (e) => {
+      if (bellRef.current && !bellRef.current.contains(e.target)) setOpen(false);
+      if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false);
+    };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
@@ -116,12 +136,47 @@ export default function Nav() {
           {me === undefined ? (
             <span className="h-9 w-9 rounded-full" style={{ background: "var(--panel)", border: "1px solid var(--line)" }} aria-hidden />
           ) : me ? (
-            <div className="flex items-center gap-2">
-              <Link href={`/u/${me.handle}`} aria-label="Your profile" title={me.name || me.handle}>
-                <span className="grid h-9 w-9 place-items-center rounded-full text-sm font-bold" style={{ background: "var(--panel-2)", color: "var(--brand)", border: "2px solid var(--brand)" }}>{initial}</span>
-              </Link>
-              <button onClick={logout} className="hidden sm:inline-flex rounded-full px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>Log out</button>
-            </div>
+            <>
+              {/* Global Friends toggle — opens the right-side Friends Drawer. */}
+              <button
+                onClick={toggleFriendsDrawer}
+                aria-label="Toggle friends"
+                aria-pressed={friendsActive}
+                title="Friends"
+                className={`grid h-9 w-9 place-items-center rounded-full ${friendsActive ? "nav-active" : ""}`}
+                style={{ background: "var(--panel)", border: "1px solid var(--line)" }}
+              >
+                <Users size={18} style={{ color: friendsActive ? "var(--brand)" : "var(--ink)" }} />
+              </button>
+
+              {/* Profile icon with dropdown (My Profile / Subscriptions / Log out). */}
+              <div className="relative" ref={profileRef}>
+                <button
+                  onClick={() => setProfileOpen((v) => !v)}
+                  aria-label="Your account"
+                  aria-expanded={profileOpen}
+                  title={me.name || me.handle}
+                  className={`grid h-9 w-9 place-items-center rounded-full text-sm font-bold ${profileOpen ? "nav-active" : ""}`}
+                  style={{ background: "var(--panel-2)", color: "var(--brand)", border: "2px solid var(--brand)" }}
+                >
+                  {initial}
+                </button>
+                {profileOpen && (
+                  <div className="nav-profile-menu">
+                    <Link href={`/u/${me.handle}`} onClick={() => setProfileOpen(false)}>
+                      <User size={15} aria-hidden /> My Profile
+                    </Link>
+                    <Link href="/subscriptions" onClick={() => setProfileOpen(false)}>
+                      <Users size={15} aria-hidden /> Subscriptions
+                    </Link>
+                    <div className="divider" />
+                    <button onClick={() => { setProfileOpen(false); logout(); }}>
+                      <User size={15} aria-hidden /> Log out
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
           ) : (
             <Link href="/login" className="btn-brand inline-flex items-center rounded-full px-4 py-1.5 text-xs font-bold">Sign in</Link>
           )}

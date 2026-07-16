@@ -2,29 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, X } from "lucide-react";
 
 const KEY = "youtoo-active-party";
 
 /**
- * Persistent watch-party miniplayer. Whenever a party is active (started or
- * joined anywhere in the app) and the user is NOT on that party's watch page,
- * this dock keeps it running by embedding the real watch page (?embed=1) in
- * an iframe — full sync, chat and roster included, since the iframe runs its
- * own socket connection. The party only ends when the user explicitly leaves.
+ * Active Party Panel — the right-side region for a live watch party. It is a
+ * fixed overlay (z-50) that can be Maximized (z-70, wider, teal border) so it
+ * slides OVER the Global Friends Drawer (z-40) instead of force-closing it.
+ * The embedded watch page (?embed=1&tab=…) carries the real sync/chat/roster,
+ * so the panel just exposes a single-tabbed control (Chat / Playlist / People)
+ * plus maximize/restore. The party ends only on an explicit leave/kick.
  */
 export default function PartyDock() {
   const router = useRouter();
   const pathname = usePathname();
   const [party, setParty] = useState(null);
-  // Mini = corner video. Expanded = tall overlay where the embedded page's
-  // chat/roster/playlist are actually usable — without leaving the current page.
-  const [expanded, setExpanded] = useState(false);
+  const [maximized, setMaximized] = useState(false);
+  const [tab, setTab] = useState("chat");
 
   const partyPath = (() => { try { return party ? new URL(party.url, "http://x").pathname : null; } catch { return null; } })();
   const onPartyPage = Boolean(partyPath) && pathname === partyPath;
 
-  // Re-read on every route change: the watch page writes the active party to
-  // sessionStorage, so navigating away hands the party over to the dock.
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(KEY);
@@ -39,7 +38,6 @@ export default function PartyDock() {
       const next = { url };
       setParty(next);
       try { sessionStorage.setItem(KEY, JSON.stringify(next)); } catch {}
-      // Feeds "Party Animal" — once per party per session.
       try {
         const partyId = new URL(url, window.location.origin).searchParams.get("party");
         const guard = "youtoo-joined:" + partyId;
@@ -49,44 +47,69 @@ export default function PartyDock() {
         }
       } catch {}
     };
-    // The embedded watch page reports an explicit leave/kick so the dock closes.
     const onMessage = (e) => {
       if (e.origin !== window.location.origin) return;
-      if (e.data?.type === "youtoo:party-left") { setParty(null); try { sessionStorage.removeItem(KEY); } catch {} }
+      if (e.data?.type === "youtoo:party-left") { setParty(null); setMaximized(false); try { sessionStorage.removeItem(KEY); } catch {} }
     };
     window.addEventListener("youtoo:join-party", join);
     window.addEventListener("message", onMessage);
     return () => { window.removeEventListener("youtoo:join-party", join); window.removeEventListener("message", onMessage); };
   }, []);
 
-  const leave = () => { setParty(null); try { sessionStorage.removeItem(KEY); } catch {} };
-  const maximize = () => {
+  const leave = () => { setParty(null); setMaximized(false); try { sessionStorage.removeItem(KEY); } catch {} };
+  const openFull = () => {
     try {
       const u = new URL(party.url, window.location.origin);
       router.push(u.pathname + u.search);
     } catch {}
   };
+
   const embedSrc = (() => {
+    if (!party) return null;
     try {
       const u = new URL(party.url, window.location.origin);
       u.searchParams.set("embed", "1");
+      u.searchParams.set("tab", tab);
       return u.pathname + u.search;
     } catch { return null; }
   })();
 
   if (!party || onPartyPage || !embedSrc) return null;
-  return <div
-    className={`fixed z-[60] overflow-hidden rounded-2xl shadow-2xl ${expanded
-      ? "inset-x-3 bottom-20 top-16 lg:inset-auto lg:bottom-5 lg:right-5 lg:top-20 lg:w-[620px]"
-      : "bottom-20 right-3 w-[min(31rem,calc(100vw-1.5rem))] lg:bottom-5"}`}
-    style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}
-  >
-    <div className="flex items-center gap-3 px-3 py-2">
-      <span className="min-w-0 flex-1 truncate text-xs font-semibold">Watch party</span>
-      <button onClick={() => setExpanded((v) => !v)} className="text-xs" style={{ color: "var(--brand)" }}>{expanded ? "Mini" : "Expand"}</button>
-      <button onClick={maximize} className="text-xs" style={{ color: "var(--brand)" }}>Maximize</button>
-      <button onClick={leave} className="text-xs" style={{ color: "var(--coral)" }}>Leave</button>
+
+  const TABS = [
+    { key: "chat", label: "Chat" },
+    { key: "playlist", label: "Playlist" },
+    { key: "people", label: "People" },
+  ];
+
+  return (
+    <div className={`party-panel ${maximized ? "maximized" : "mini"}`} role="complementary" aria-label="Watch party">
+      <div className="flex items-center gap-2 px-3 py-2" style={{ borderBottom: "1px solid var(--line)" }}>
+        <span className="presence-dot presence-watching" />
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold">Watch party</span>
+        <button onClick={() => setMaximized((v) => !v)} className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: "var(--brand)" }} title={maximized ? "Minimize" : "Maximize"}>
+          {maximized ? <><Minimize2 size={13} aria-hidden /> Minimize</> : <><Maximize2 size={13} aria-hidden /> Maximize</>}
+        </button>
+        <button onClick={openFull} className="text-xs font-semibold" style={{ color: "var(--brand)" }} title="Open full page">Expand</button>
+        <button onClick={leave} className="text-xs font-semibold" style={{ color: "var(--coral)" }} title="Leave party"><X size={14} aria-hidden /></button>
+      </div>
+
+      <div className="party-tabbar">
+        {TABS.map((t) => (
+          <button key={t.key} className="party-tab" data-active={tab === t.key ? "true" : "false"} onClick={() => setTab(t.key)}>{t.label}</button>
+        ))}
+        <button onClick={() => setMaximized((v) => !v)} className="grid place-items-center px-2" style={{ color: "var(--muted)" }} title={maximized ? "Minimize panel" : "Maximize panel"}>
+          {maximized ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
+        </button>
+      </div>
+
+      <iframe
+        src={embedSrc}
+        title="Watch party"
+        className="h-full w-full flex-1 border-0 bg-black"
+        allow="autoplay; encrypted-media; picture-in-picture; camera; microphone"
+        allowFullScreen
+      />
     </div>
-    <iframe src={embedSrc} title="Watch party" className={expanded ? "h-[calc(100%-2.25rem)] w-full border-0" : "aspect-video w-full border-0"} allow="autoplay; encrypted-media; picture-in-picture; camera; microphone" allowFullScreen />
-  </div>;
+  );
 }
