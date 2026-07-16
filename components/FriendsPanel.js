@@ -4,6 +4,7 @@ import { UserPlus, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
+import posthog from "posthog-js";
 
 const label = { watching: "watching now", party: "in a watch party", online: "online", idle: "away", offline: "offline" };
 
@@ -90,8 +91,9 @@ export default function FriendsPanel({ startOpen = false }) {
     setNote("");
     const d = await fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action, handle }) }).then((r) => r.json()).catch(() => ({}));
     if (!d.ok) { setNote(d.error || "Could not update friends."); return; }
-    if (action === "request") setNote("Request sent to @" + handle);
-    if (action === "accept") setNote("You are now friends with @" + handle);
+    if (action === "request") { setNote("Request sent to @" + handle); posthog.capture("friend_request_sent", { toHandle: handle }); }
+    if (action === "accept") { setNote("You are now friends with @" + handle); posthog.capture("friend_request_accepted", { friendHandle: handle }); }
+    if (action === "remove") posthog.capture("friend_removed", { friendHandle: handle });
     await load();
     if (action === "request") {
       setResults((prev) => prev.filter((u) => u.handle !== handle));
@@ -226,7 +228,7 @@ function FriendRow({ person, videoMeta }) {
   return (
     <div className="rounded-xl px-2 py-2" style={{ background: watching ? "var(--panel-2)" : "transparent" }}>
       <div className="flex items-center gap-3">
-        <Link href={`/u/${person.handle}`} className="relative">
+        <Link href={`/u/${person.handle}`} className="relative" onClick={() => posthog.capture("friend_profile_viewed", { profileHandle: person.handle })}>
           <Avatar user={person} className="h-9 w-9" />
           <span className={`presence-dot presence-${presence} absolute -bottom-0.5 -right-0.5`} style={{ outline: "2px solid var(--bg)" }} />
         </Link>
@@ -248,7 +250,7 @@ function FriendRow({ person, videoMeta }) {
 
 function UserMini({ user }) {
   return (
-    <Link href={`/u/${user.handle}`} className="flex min-w-0 flex-1 items-center gap-2">
+    <Link href={`/u/${user.handle}`} className="flex min-w-0 flex-1 items-center gap-2" onClick={() => posthog.capture("friend_profile_viewed", { profileHandle: user.handle })}>
       <Avatar user={user} className="h-7 w-7" />
       <span className="truncate text-xs">@{user.handle}</span>
     </Link>

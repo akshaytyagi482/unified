@@ -6,6 +6,7 @@ import { connectDB } from "@/lib/mongodb";
 import { logger } from "@/lib/logger";
 import { rateLimit } from "@/lib/redis";
 import { sendFeedbackMail } from "@/lib/mail";
+import { createPostHogClient } from "@/lib/posthog";
 
 const KINDS = ["bug", "idea", "improvement", "other"];
 const clip = (s, max) => String(s ?? "").slice(0, max).trim();
@@ -63,6 +64,14 @@ export async function POST(req) {
     const r = await sendFeedbackMail({ subject, text, replyTo: email || undefined });
     emailed = !!r.sent;
   } catch {}
+
+  const posthog = createPostHogClient();
+  posthog.capture({
+    distinctId: session?.handle || `anonymous-${requestId}`,
+    event: "feedback_submitted",
+    properties: { kind, authenticated: Boolean(session?.handle), emailed },
+  });
+  await posthog.shutdown();
 
   const payload = { ok: true, emailed };
   logger.info("Feedback API response", { requestId, status: 200, body: payload });

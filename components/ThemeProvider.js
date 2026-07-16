@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { backdropCss } from "@/lib/backdrops";
+import posthog from "posthog-js";
 
 /**
  * Holds the VIP + theme state for the whole client tree and performs the
@@ -62,6 +63,7 @@ export function ThemeProvider({ children }) {
     document.body.classList.add("morphing");
     setTheme(next);
     persist({ theme: next });
+    posthog.capture("theme_changed", { theme: next });
     window.setTimeout(() => document.body.classList.remove("morphing"), 750);
   }, [persist]);
 

@@ -9,6 +9,7 @@ import { rateLimit } from "@/lib/redis";
 import { parseYouTubeId, ytThumb } from "@/lib/youtube";
 import { runtimeUploads } from "@/lib/runtimeStore";
 import { isBanned } from "@/lib/blocks";
+import { createPostHogClient } from "@/lib/posthog";
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -63,6 +64,13 @@ export async function POST(request) {
   } else {
     runtimeUploads.unshift(record); // dev/no-DB: show immediately
   }
+  const posthog = createPostHogClient();
+  posthog.capture({
+    distinctId: session.handle,
+    event: "video_added",
+    properties: { category, source: "youtube" },
+  });
+  await posthog.shutdown();
   return NextResponse.json({ ok: true, slug });
 }
 

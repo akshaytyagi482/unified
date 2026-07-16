@@ -10,6 +10,7 @@ import { sendMail } from "@/lib/mail";
 import { logger } from "@/lib/logger";
 import { createNotification } from "@/lib/notify";
 import { runtimeFriendships, runtimeUsers } from "@/lib/runtimeStore";
+import { createPostHogClient } from "@/lib/posthog";
 
 // Invite-a-friend: a signup arriving via /login?invite=<handle> starts out
 // already friends with the inviter (both get notified).
@@ -58,6 +59,9 @@ export async function POST(req) {
       runtimeFriendships.push({ requester: invite, recipient: handle, status: "accepted", createdAt: Date.now() });
     }
     await setSession({ handle, name });
+    const posthog = createPostHogClient();
+    posthog.capture({ distinctId: handle, event: "user_registered", properties: { authentication_method: "handle_password", invited: Boolean(invite) } });
+    await posthog.shutdown();
     return Response.json({ ok: true, user: { handle, name }, dev: true });
   }
 
@@ -77,5 +81,8 @@ export async function POST(req) {
   }
   if (invite && invite !== handle) await connectInviter(User, invite, handle);
   await setSession({ handle, name });
+  const posthog = createPostHogClient();
+  posthog.capture({ distinctId: handle, event: "user_registered", properties: { authentication_method: "handle_password", invited: Boolean(invite) } });
+  await posthog.shutdown();
   return Response.json({ ok: true, user: { handle, name }, emailPending: !!email });
 }

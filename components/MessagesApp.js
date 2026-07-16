@@ -4,6 +4,7 @@ import { Trash2, Pencil, Flag, Ban } from "lucide-react";
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { useSocket } from "@/lib/useSocket";
+import posthog from "posthog-js";
 
 const EMOJIS = ["😀","😂","😍","🔥","👏","🎬","😭","💯","👀","🙌","🥹","✨"];
 const STICKERS = ["🎉","❤️","😂","👍","🔥","🍿","🚀","🌌"];
@@ -149,14 +150,16 @@ export default function MessagesApp() {
     say("Reported to moderators.");
   }
   async function blockUser(h) {
+    const wasBlocked = blocked.includes(h);
     await fetch("/api/block", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ handle: h }) });
     setBlocked((b) => (b.includes(h) ? b : [...b, h]));
+    posthog.capture(wasBlocked ? "user_unblocked" : "user_blocked", { blockedHandle: h });
     say("Blocked @" + h + " — their messages are hidden.");
   }
   async function inviteMember() {
     const h = inviteHandle.trim().toLowerCase().replace(/^@/, ""); if (!h) return;
     const d = await fetch("/api/messages/" + activeId, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "invite", handle: h }) }).then((r) => r.json()).catch(() => ({}));
-    if (d.ok) { setThread((t) => (t ? { ...t, members: d.members } : t)); setInviteHandle(""); setInviteOpen(false); say("Invited @" + h); }
+    if (d.ok) { setThread((t) => (t ? { ...t, members: d.members } : t)); setInviteHandle(""); setInviteOpen(false); say("Invited @" + h); posthog.capture("friend_invited", { toHandle: h, via: "dm" }); }
     else say(d.error || "Could not invite.");
   }
   async function leaveConvo() {

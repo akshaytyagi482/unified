@@ -1,9 +1,10 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useSocket } from "@/lib/useSocket";
+import posthog from "posthog-js";
 
 function fmt(n) {
   if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
@@ -27,6 +28,7 @@ function Results() {
   // search results offer one-tap "add to the party playlist".
   const [hostPartyId, setHostPartyId] = useState(null);
   const [toast, setToast] = useState("");
+  const searchStartedRef = useRef(false);
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem("youtoo-active-party");
@@ -63,11 +65,17 @@ function Results() {
       fetch("/api/search?local=1&q=" + encodeURIComponent(query), { credentials: "same-origin" }).then((r) => r.json()),
     ])
       .then(([videos, channels, local]) => {
+        const vids = videos.videos || [];
+        const chans = channels.channels || [];
+        const clubs = local.clubs || [];
+        const users = local.users || [];
+        const total = vids.length + chans.length + clubs.length + users.length;
+        posthog.capture("search_completed", { query: debouncedTerm, resultCount: total });
         setData({
-          videos: videos.videos || [],
-          channels: channels.channels || [],
-          clubs: local.clubs || [],
-          users: local.users || [],
+          videos: vids,
+          channels: chans,
+          clubs: clubs,
+          users: users,
           nextVideo: videos.nextPageToken || null,
           nextChannel: channels.nextPageToken || null,
           videoError: videos.ok ? null : videos.error,
@@ -80,6 +88,13 @@ function Results() {
 
   const go = () => {
     const t = term.trim();
+    if (!searchStartedRef.current) {
+      searchStartedRef.current = true;
+      posthog.capture("search_started", { query: t });
+    }
+    if (t) {
+      posthog.capture("search_query", { query: t, resultCount: 0 });
+    }
     setDebouncedTerm(t);
     router.push("/search" + (t ? "?q=" + encodeURIComponent(t) : ""));
   };
@@ -102,7 +117,7 @@ function Results() {
     <div className="space-y-6">
       <div className="flex items-center gap-2 rounded-full px-4 py-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)", maxWidth: 520 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-        <input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} autoFocus placeholder="Search videos, channels, clubs, people..." className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} />
+         <input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} onFocus={() => { if (!searchStartedRef.current) { searchStartedRef.current = true; posthog.capture("search_started", { query: term.trim() }); } }} autoFocus placeholder="Search videos, channels, clubs, people..." className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} />
         <button onClick={go} className="btn-brand rounded-full px-3 py-1 text-xs">Search</button>
       </div>
 
@@ -119,7 +134,7 @@ function Results() {
               <button onClick={() => setTab("video")} className="chip" data-active={tab === "video" ? "true" : "false"}>Videos</button>
               <button onClick={() => setTab("channel")} className="chip" data-active={tab === "channel" ? "true" : "false"}>Channels</button>
             </div>
-            {tab === "video" ? <VideoResults videos={data.videos} error={data.videoError} onAddToParty={hostPartyId && socket ? addToParty : null} /> : <ChannelResults channels={data.channels} error={data.channelError} />}
+            {tab === "video" ? <VideoResults videos={data.videos} error={data.videoError} onAddToParty={hostPartyId && socket ? addToParty : null} query={debouncedTerm} /> : <ChannelResults channels={data.channels} error={data.channelError} query={debouncedTerm} />}
             {nextToken && (
               <button onClick={showMore} disabled={moreLoading} className="mt-4 rounded-xl px-4 py-2 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>
                 {moreLoading ? "Loading..." : "Show more"}
@@ -127,8 +142,8 @@ function Results() {
             )}
           </section>
 
-          {data?.clubs?.length > 0 && <Clubs clubs={data.clubs} />}
-          {data?.users?.length > 0 && <People users={data.users} />}
+          {data?.clubs?.length > 0 && <Clubs clubs={data.clubs} query={debouncedTerm} />}
+          {data?.users?.length > 0 && <People users={data.users} query={debouncedTerm} />}
         </div>
       )}
       {toast && (
@@ -140,13 +155,13 @@ function Results() {
   );
 }
 
-function VideoResults({ videos, error, onAddToParty }) {
+function VideoResults({ videos, error, onAddToParty, query }) {
   if (error) return <p className="text-sm" style={{ color: "var(--muted)" }}>Video search is unavailable right now.</p>;
   if (!videos?.length) return <p className="text-sm" style={{ color: "var(--muted)" }}>No videos matched.</p>;
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {videos.map((v) => (
-        <Link key={v.slug} href={"/watch/" + v.slug} className="group">
+        <Link key={v.slug} href={"/watch/" + v.slug} className="group" onClick={() => posthog.capture("search_video_clicked", { query, resultType: "video" })}>
           <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
             <div className="relative">
               <img src={v.thumbnail} alt="" loading="lazy" className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-105" />
@@ -176,13 +191,13 @@ function VideoResults({ videos, error, onAddToParty }) {
   );
 }
 
-function ChannelResults({ channels, error }) {
+function ChannelResults({ channels, error, query }) {
   if (error) return <p className="text-sm" style={{ color: "var(--muted)" }}>Channel search is unavailable right now.</p>;
   if (!channels?.length) return <p className="text-sm" style={{ color: "var(--muted)" }}>No channels matched.</p>;
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {channels.map((c) => (
-        <Link key={c.channelId} href={"/channel/" + c.channelId} className="card flex items-center gap-3 p-4">
+        <Link key={c.channelId} href={"/channel/" + c.channelId} className="card flex items-center gap-3 p-4" onClick={() => posthog.capture("search_channel_clicked", { query, resultType: "channel" })}>
           {c.channelAvatar ? <img src={c.channelAvatar} alt="" loading="lazy" className="h-14 w-14 rounded-full object-cover" /> : <span className="grid h-14 w-14 place-items-center rounded-full text-lg font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{c.title.charAt(0).toUpperCase()}</span>}
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">{c.title}</div>
@@ -195,13 +210,13 @@ function ChannelResults({ channels, error }) {
   );
 }
 
-function Clubs({ clubs }) {
+function Clubs({ clubs, query }) {
   return (
     <section>
       <h2 className="mb-3 font-display text-lg font-bold">Clubs</h2>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {clubs.map((c) => (
-          <Link key={c.slug} href="/clubs" className="group">
+          <Link key={c.slug} href="/clubs" className="group" onClick={() => posthog.capture("search_club_clicked", { query, resultType: "club" })}>
             <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
               <img src={c.banner} alt="" loading="lazy" className="h-24 w-full object-cover" />
               <div className="p-3"><div className="text-sm font-semibold">{c.name}</div><div className="mt-1 line-clamp-2 text-[11px]" style={{ color: "var(--muted)" }}>{c.description}</div></div>
@@ -213,13 +228,13 @@ function Clubs({ clubs }) {
   );
 }
 
-function People({ users }) {
+function People({ users, query }) {
   return (
     <section>
       <h2 className="mb-3 font-display text-lg font-bold">People</h2>
       <div className="flex flex-wrap gap-3">
         {users.map((u) => (
-          <Link key={u.handle} href={"/u/" + u.handle} className="card flex items-center gap-3 p-3" style={{ minWidth: 200 }}>
+          <Link key={u.handle} href={"/u/" + u.handle} className="card flex items-center gap-3 p-3" style={{ minWidth: 200 }} onClick={() => posthog.capture("search_profile_clicked", { query, resultType: "profile" })}>
             {u.avatar ? <img src={u.avatar} alt="" loading="lazy" className="h-10 w-10 rounded-full object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(u.name || u.handle).charAt(0).toUpperCase()}</span>}
             <div><div className="text-sm font-semibold">{u.name}</div><div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>@{u.handle}</div></div>
           </Link>

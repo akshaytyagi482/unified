@@ -2,7 +2,8 @@
 import { CalendarDays, Play } from "lucide-react";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import posthog from "posthog-js";
 import { useTheme } from "./ThemeProvider";
 import ConfirmButton from "./ConfirmButton";
 import { achievementProgress } from "@/lib/achievements";
@@ -72,7 +73,14 @@ export default function ProfileView({ user, achievements, videos = [], presence 
     else if ((d.incoming || []).some((u) => u.handle === h)) setFriendStatus("incoming");
     else setFriendStatus("none");
   }
+  const capturedProfile = useRef(false);
   useEffect(() => { loadFriendStatus(); }, [me, profile.handle]);
+
+  useEffect(() => {
+    if (capturedProfile.current || !profile.handle) return;
+    capturedProfile.current = true;
+    posthog.capture("profile_opened", { profileHandle: profile.handle, isOwnProfile: isMe });
+  }, [profile.handle, isMe]);
 
   async function onPickAvatar(e) {
     const file = e.target.files?.[0]; if (!file) return;
@@ -85,6 +93,12 @@ export default function ProfileView({ user, achievements, videos = [], presence 
     if (!d.ok) { setNote(d.error || "Could not save."); return; }
     if (d.handleChanged) { window.location.href = "/u/" + form.handle; return; }
     setProfile((p) => ({ ...p, ...form })); setEditing(false);
+    const changed = [];
+    if (form.name !== (user.name || "")) changed.push("name");
+    if (form.bio !== (user.bio || "")) changed.push("bio");
+    if (form.avatar !== (user.avatar || "")) changed.push("avatar");
+    if (form.handle !== (user.handle || "")) changed.push("handle");
+    changed.forEach((field) => posthog.capture("profile_customized", { field }));
     setNote(d.dev ? "Saved for this session." : "Profile updated."); setTimeout(() => setNote(""), 3000);
   }
   async function deleteAccount() {
@@ -102,7 +116,7 @@ export default function ProfileView({ user, achievements, videos = [], presence 
     const title = newPlaylist.trim();
     if (!title) return;
     const d = await fetch("/api/playlists", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ title }) }).then((r) => r.json()).catch(() => ({}));
-    if (d.ok) { setPlaylists((p) => [d.playlist, ...p]); setNewPlaylist(""); }
+    if (d.ok) { setPlaylists((p) => [d.playlist, ...p]); setNewPlaylist(""); posthog.capture("playlist_created", { playlistId: d.playlist._id, videoCount: 0 }); }
     else setNote(d.error || "Could not create playlist.");
   }
   async function renamePlaylist(p, title) {
@@ -113,6 +127,7 @@ export default function ProfileView({ user, achievements, videos = [], presence 
   async function deletePlaylist(p) {
     await fetch("/api/playlists/" + p._id, { method: "DELETE", credentials: "same-origin" });
     setPlaylists((rows) => rows.filter((x) => x._id !== p._id));
+    posthog.capture("playlist_deleted", { playlistId: p._id });
   }
   async function unsubscribe(s) {
     const d = await fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ channelId: s.channelId, channelTitle: s.channelTitle, channelAvatar: s.channelAvatar, subscriberCount: s.subscriberCount }) }).then((r) => r.json()).catch(() => ({}));
@@ -122,8 +137,9 @@ export default function ProfileView({ user, achievements, videos = [], presence 
     if (!me) { window.location.href = "/login"; return; }
     const d = await fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action, handle: profile.handle }) }).then((r) => r.json()).catch(() => ({}));
     if (!d.ok) { setNote(d.error || "Could not update friend."); return; }
-    if (action === "request") setNote("Friend request sent.");
-    else if (action === "accept") setNote("You are now friends.");
+    if (action === "request") { setNote("Friend request sent."); posthog.capture("friend_request_sent", { toHandle: profile.handle }); }
+    else if (action === "accept") { setNote("You are now friends."); posthog.capture("friend_request_accepted", { friendHandle: profile.handle }); }
+    else if (action === "remove") posthog.capture("friend_removed", { friendHandle: profile.handle });
     else setNote("");
     await loadFriendStatus();
   }
@@ -228,7 +244,7 @@ export default function ProfileView({ user, achievements, videos = [], presence 
       </div>
 
       <div className="flex gap-2 overflow-x-auto border-b pb-2" style={{ borderColor: "var(--line)" }}>
-        {tabs.map((t) => <button key={t} onClick={() => setTab(t)} className="shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
+        {tabs.map((t) => <button key={t} onClick={() => { setTab(t); if (t === "History") posthog.capture("history_opened"); }} className="shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm" style={{ background: tab === t ? "var(--panel-2)" : "transparent", color: tab === t ? "var(--ink)" : "var(--muted)", fontWeight: tab === t ? 600 : 400 }}>{t}</button>)}
       </div>
 
       {tab === "Overview" && (
@@ -312,7 +328,7 @@ export default function ProfileView({ user, achievements, videos = [], presence 
         pubFriends.length === 0 ? <Empty text={isMe ? "No friends yet — invite someone from the friends panel." : "No friends to show yet."} /> : (
           <div className="grid grid-cols-3 gap-4 sm:grid-cols-5 lg:grid-cols-7">
             {pubFriends.map((f) => (
-              <Link key={f.handle} href={`/u/${f.handle}`} className="text-center">
+              <Link key={f.handle} href={`/u/${f.handle}`} className="text-center" onClick={() => posthog.capture("friend_profile_viewed", { profileHandle: f.handle })}>
                 {f.avatar
                   ? <img src={f.avatar} alt="" className="mx-auto h-16 w-16 rounded-full object-cover" style={{ border: "2px solid var(--line-2)" }} />
                   : <span className="mx-auto grid h-16 w-16 place-items-center rounded-full text-xl font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(f.name || f.handle).charAt(0).toUpperCase()}</span>}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import posthog from "posthog-js";
 
 const KINDS = [
   { key: "improvement", label: "Improvement" },
@@ -42,6 +43,8 @@ export default function FeedbackForm() {
         return;
       }
       setState("sent");
+      if (kind === "bug") posthog.capture("bug_reported", { feedbackKind: kind });
+      else if (kind === "idea" || kind === "improvement") posthog.capture("feature_requested", { feedbackKind: kind });
     } catch {
       setErr("Network error. Please try again.");
       setState("error");

@@ -6,6 +6,7 @@ import { useSocket } from "@/lib/useSocket";
 import PartyStage from "@/components/PartyStage";
 import { parseYouTubeId, ytThumb } from "@/lib/youtube";
 import { PartyPopper, ThumbsUp, ThumbsDown, Share2, Play, Hand, Check, ChevronUp, ChevronDown, RectangleHorizontal } from "lucide-react";
+import posthog from "posthog-js";
 
 let ytReady = null;
 function loadYT() {
@@ -81,6 +82,10 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   const lastAnchor = useRef(0);
   const playingRef = useRef(false);
   const partyOpenRef = useRef(Boolean(sharedParty));
+  const joinTs = useRef(null);
+  const lastSyncTs = useRef(0);
+  const lastRosterCount = useRef(0);
+  const inviteAcceptedFired = useRef(false);
 
   const [me, setMe] = useState(null);
   const meRef = useRef(null);
@@ -127,11 +132,18 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   const currentIdRef = useRef(video.youtubeId);
   const cap = 30;
   const myName = me?.name || me?.handle || guestName || "You";
+  const getDevice = () => (typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches ? "mobile" : "desktop");
   useEffect(() => { isPublicRef.current = isPublic; }, [isPublic]);
   useEffect(() => { queueRef.current = queue; }, [queue]);
   useEffect(() => { socketRef.current = socket; }, [socket]);
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
+  const videoOpenedFired = useRef(false);
+  useEffect(() => {
+    if (videoOpenedFired.current) return;
+    videoOpenedFired.current = true;
+    posthog.capture("video_opened", { videoId: video.slug, youtubeId: video.youtubeId, channelId: video.channelId, category: video.category || "", source: "direct" });
+  }, [video.slug, video.youtubeId, video.channelId, video.category]);
   useEffect(() => { meRef.current = me; }, [me]);
   // Guests keep their nickname across pages (and inside the party dock's iframe).
   useEffect(() => { try { const n = sessionStorage.getItem("youtoo-guest-name"); if (n) setGuestName(n); } catch {} }, []);
@@ -146,15 +158,22 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   }, [video.slug]);
   const rate = async (action) => {
     if (!me?.handle) { window.location.href = "/login"; return; }
+    const wasRated = rating.myRating === action;
     const d = await fetch("/api/rate", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ slug: video.slug, action, title: video.title, thumbnail: video.thumbnail }) }).then((r) => r.json()).catch(() => ({}));
-    if (d.ok) setRating({ likes: d.likes, dislikes: d.dislikes, myRating: d.myRating });
+    if (d.ok) {
+      setRating({ likes: d.likes, dislikes: d.dislikes, myRating: d.myRating });
+      if (!wasRated && d.myRating === action) {
+        posthog.capture(action === "like" ? "video_liked" : "video_disliked", { videoId: video.slug, channelId: video.channelId, category: video.category || "" });
+      }
+    }
   };
   const shareVideo = async () => {
     const url = `${window.location.origin}/watch/${video.slug}`;
     try {
-      if (navigator.share) { await navigator.share({ title: video.title, url }); return; }
+      if (navigator.share) { await navigator.share({ title: video.title, url }); posthog.capture("video_shared", { videoId: video.slug, method: "share_api" }); return; }
       await navigator.clipboard.writeText(url);
       setCopyNote("Link copied."); setTimeout(() => setCopyNote(""), 2000);
+      posthog.capture("video_shared", { videoId: video.slug, method: "clipboard" });
     } catch {}
   };
   const toggleTheater = () => {
@@ -177,7 +196,18 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
     document.body.dataset.partyEmbed = "true";
     return () => { delete document.body.dataset.partyEmbed; };
   }, []);
-  useEffect(() => { if (sharedParty) setPartyOpen(true); }, [sharedParty]);
+  useEffect(() => {
+    if (sharedParty) {
+      setPartyOpen(true);
+      posthog.capture("watch_party_joined", {
+        partyId,
+        isPublic: isPublicRef.current,
+        authenticated: Boolean(me?.handle),
+        source: "invite_link",
+        device: getDevice()
+      });
+    }
+  }, [sharedParty]);
 
   // Broadcast what I'm watching — party or not — so friends see the video
   // (not just "online") and can jump in. Opt-out via the shareWatching toggle.
@@ -239,11 +269,11 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
           onReady: () => { setReady(true); const d = player.getDuration && player.getDuration(); if (d) setDur(d); },
           onStateChange: (e) => {
             const S = window.YT.PlayerState;
-            if (e.data === S.PLAYING) { playingRef.current = true; emitAnchor(true); }
-            else if (e.data === S.PAUSED) { playingRef.current = false; emitAnchor(false); }
+            if (e.data === S.PLAYING) { playingRef.current = true; if (partyOpenRef.current) posthog.capture("watch_party_resume", { partyId }); emitAnchor(true); }
+            else if (e.data === S.PAUSED) { playingRef.current = false; if (partyOpenRef.current) posthog.capture("watch_party_pause", { partyId }); emitAnchor(false); }
             else if (e.data === S.ENDED) {
               playingRef.current = false;
-              // Host advances the whole party to the next queued video.
+              posthog.capture("video_completed", { videoId: video.slug, watch_seconds: Math.round(dur || 0) });
               const next = queueRef.current[0];
               if (partyOpenRef.current && isHostRef.current && next && socketRef.current) {
                 socketRef.current.emit("party:play", { partyId, id: next.id });
@@ -278,7 +308,9 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
           }
         }
         if (partyOpenRef.current && playingRef.current && socket && !applyingRemote.current && Math.abs(ct - lastAnchor.current) >= 3) {
-          lastAnchor.current = ct; socket.emit("party:anchor", { partyId, anchor: ct, isPlaying: true });
+          lastAnchor.current = ct;
+          posthog.capture("watch_party_seek", { partyId, anchor_seconds: Math.round(ct), by: isHostRef.current ? "host" : "viewer" });
+          socket.emit("party:anchor", { partyId, anchor: ct, isPlaying: true });
         }
       }, 350);
     });
@@ -324,10 +356,34 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
         if (isPlaying) p.playVideo && p.playVideo(); else p.pauseVideo && p.pauseVideo();
       } catch {}
       setTimeout(() => { applyingRemote.current = false; }, 600);
+      if (Date.now() - lastSyncTs.current > 10000) {
+        lastSyncTs.current = Date.now();
+        posthog.capture("watch_party_sync", { partyId, isHost: Boolean(isHost), anchor_seconds: Math.round(anchor || 0), isPlaying: Boolean(isPlaying) });
+      }
     };
     const onMembers = (n) => setMembers(typeof n === "number" ? n : 1);
-    const onRoster = ({ hostHandle: host, members: rows }) => { setHostHandle(host || ""); setRoster(Array.isArray(rows) ? rows : []); setMembers(Array.isArray(rows) ? rows.length : 1); };
-    const onKicked = ({ partyId: kickedParty, by }) => { if (kickedParty === partyId) { fetch("/api/party/kicked", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ by, partyUrl: window.location.href }) }).catch(() => {}); setCopyNote("You were removed from this watch party."); setPartyOpen(false); endPartySession(); } };
+    const onRoster = ({ hostHandle: host, members: rows }) => {
+      const count = Array.isArray(rows) ? rows.length : 1;
+      setHostHandle(host || "");
+      setRoster(Array.isArray(rows) ? rows : []);
+      setMembers(count);
+      if (count > 1 && count > lastRosterCount.current && !inviteAcceptedFired.current) {
+        inviteAcceptedFired.current = true;
+        posthog.capture("watch_party_invite_accepted", { partyId, participants: count });
+      }
+      lastRosterCount.current = count;
+    };
+    const onKicked = ({ partyId: kickedParty, by }) => {
+      if (kickedParty === partyId) {
+        const duration = joinTs.current ? Math.round((Date.now() - joinTs.current) / 1000) : 0;
+        posthog.capture("watch_party_left", { partyId, duration_seconds: duration, participants: members, isHost: Boolean(isHost) });
+        joinTs.current = null;
+        fetch("/api/party/kicked", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ by, partyUrl: window.location.href }) }).catch(() => {});
+        setCopyNote("You were removed from this watch party.");
+        setPartyOpen(false);
+        endPartySession();
+      }
+    };
     const onChat = (line) => setChat((c) => (line?.id && c.some((x) => x.id === line.id) ? c : [...c, line]));
     const onReaction = ({ videoSlug, reaction }) => {
       if (videoSlug !== partyId) return;
@@ -375,6 +431,13 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
     setNoteDraft("");
     setPins((prev) => [...prev, { id: "me" + Date.now(), t: at, emoji, note, who: myName }]);
     if (partyOpen && socket) socket.emit("reaction:add", { videoSlug: partyId, reaction: { t: at, emoji, note, authorName: myName } });
+    posthog.capture("reaction_added", {
+      partyId,
+      emoji,
+      timestamp_seconds: Math.round(at),
+      in_watch_party: partyOpen,
+      type: "party"
+    });
     try { await fetch("/api/reactions", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ slug: partyId, t: at, emoji, note }) }); } catch {}
   };
   const sendChat = () => {
@@ -382,6 +445,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
     const line = { id: "c" + Date.now() + Math.random(), who: myName, body: draft.trim() };
     setChat((c) => [...c, line]);
     if (socket) socket.emit("chat:message", { room: partyId, line });
+    posthog.capture("message_sent", { partyId, type: "party", length: draft.trim().length });
     setDraft("");
   };
   const toggleSubscribe = async () => {
@@ -392,18 +456,24 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
   };
   const addToPlaylist = async (playlist) => {
     const d = await fetch("/api/playlists/" + playlist._id, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "add-video", youtubeId: video.youtubeId, title: video.title, thumbnail: video.thumbnail }) }).then((r) => r.json()).catch(() => ({}));
-    if (d.ok) { setPlaylists((rows) => rows.map((p) => p._id === playlist._id ? d.playlist : p)); setPlaylistOpen(false); }
+    if (d.ok) {
+      posthog.capture("video_saved", { videoId: video.youtubeId, playlistId: playlist._id });
+      setPlaylists((rows) => rows.map((p) => p._id === playlist._id ? d.playlist : p));
+      setPlaylistOpen(false);
+    }
   };
   const copyPartyLink = async () => {
     const url = partyUrl();
     try { await navigator.clipboard.writeText(url); setCopyNote("Party link copied."); }
     catch { setCopyNote(url); }
+    posthog.capture("watch_party_invite_sent", { partyId, method: "link", isPublic: isPublicRef.current });
     setTimeout(() => setCopyNote(""), 2500);
   };
   const partyUrl = () => `${window.location.origin}/watch/${video.slug}?party=${encodeURIComponent(partyId)}`;
   const sendInvite = async (threadId) => {
     const d = await fetch("/api/messages/" + threadId, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ body: `Join my watch party: ${partyUrl()}` }) }).then((r) => r.json()).catch(() => ({}));
     if (d.ok && d.line && socket) socket.emit("dm:message", { thread: threadId, line: d.line, memberHandles: d.memberHandles || [] });
+    if (d.ok) posthog.capture("watch_party_invite_sent", { partyId, method: "dm", isPublic: isPublicRef.current });
     setCopyNote(d.ok ? "Invite sent." : d.error || "Could not send invite.");
     setTimeout(() => setCopyNote(""), 2500);
   };
@@ -415,8 +485,17 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
     setInviteHandle("");
     await sendInvite(created.id);
   };
-  const leaveParty = () => { setPartyOpen(false); endPartySession(); };
-  const assignHost = (handle) => socket?.emit("party:host", { partyId, handle });
+  const leaveParty = () => {
+    const duration = joinTs.current ? Math.round((Date.now() - joinTs.current) / 1000) : 0;
+    posthog.capture("watch_party_left", { partyId, duration_seconds: duration, participants: members, isHost: Boolean(isHost) });
+    joinTs.current = null;
+    setPartyOpen(false);
+    endPartySession();
+  };
+  const assignHost = (handle) => {
+    posthog.capture("watch_party_host_changed", { partyId, newHost: handle, byPreviousHost: Boolean(isHost) });
+    socket?.emit("party:host", { partyId, handle });
+  };
   const kickMember = (handle) => socket?.emit("party:kick", { partyId, handle });
   const isHost = Boolean(me?.handle && me.handle === hostHandle);
   useEffect(() => { isHostRef.current = isHost; }, [isHost]);
@@ -528,7 +607,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
               <p className="mt-0.5 text-xs" style={{ color: "var(--muted)" }}>Watch, chat and react together in real time.</p>
               {me?.handle && (
                 <label className="mt-2 flex cursor-pointer items-center gap-1.5 text-xs" style={{ color: "var(--muted)" }}>
-                  <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--brand)]" />
+                  <input type="checkbox" checked={isPublic} onChange={(e) => { setIsPublic(e.target.checked); posthog.capture(e.target.checked ? "watch_party_public_enabled" : "watch_party_public_disabled", { partyId, isPublic: e.target.checked }); }} className="h-3.5 w-3.5 accent-[var(--brand)]" />
                   List publicly — anyone on YouToo can join
                 </label>
               )}
@@ -544,7 +623,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0 }) {
                   {friendsOnline.length > 4 && <span className="grid h-8 w-8 place-items-center rounded-full text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)", border: "2px solid var(--bg)" }}>+{friendsOnline.length - 4}</span>}
                 </span>
               )}
-              <button onClick={() => { setPartyOpen(true); if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {}); }} className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm"><span className="inline-flex items-center gap-2"><PartyPopper size={16} aria-hidden /> Start Party</span></button>
+              <button onClick={() => { setPartyOpen(true); joinTs.current = Date.now(); posthog.capture("watch_party_created", { partyId, isPublic: isPublic, participantCount: 1, source: "watch_page", authenticated: Boolean(me?.handle), device: getDevice() }); if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {}); }} className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm"><span className="inline-flex items-center gap-2"><PartyPopper size={16} aria-hidden /> Start Party</span></button>
             </div>
           </div>
         )}

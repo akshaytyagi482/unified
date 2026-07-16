@@ -6,6 +6,7 @@ import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
 import { runtimeReports } from "@/lib/runtimeStore";
 import { sendFeedbackMail } from "@/lib/mail";
+import { createPostHogClient } from "@/lib/posthog";
 
 const TYPES = ["message", "thread", "fanart", "video", "user", "bounty", "comment"];
 
@@ -24,5 +25,10 @@ export async function POST(req) {
   else runtimeReports.push({ ...doc, at: Date.now() });
 
   try { await sendFeedbackMail({ subject: `YouToo report [${targetType}] from @${session.handle}`, text: `Target: ${targetType} ${doc.targetId}\nContext: ${doc.context}\nReason: ${doc.reason}` }); } catch {}
+
+  const ph = createPostHogClient();
+  ph.capture({ distinctId: session.handle, event: "report_submitted", properties: { reason: doc.reason, targetType } });
+  await ph.shutdown();
+
   return Response.json({ ok: true });
 }

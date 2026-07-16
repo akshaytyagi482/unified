@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Clapperboard, Globe2, Lock, MessageCircle, Play, Radio, ShieldCheck, Smartphone, Sparkles, Users, Zap } from "lucide-react";
 import WelcomeMode from "@/components/WelcomeMode";
+import TourLink from "@/components/TourLink";
 
 export const metadata = {
   title: { absolute: "Watch YouTube Together with Friends (Free, No Signup) | YouToo" },
@@ -83,7 +84,7 @@ export default function WelcomePage() {
             Create a free room, send one link, and watch the same video with friends while you chat — no app to install, no account needed to start.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/watch/aurora-from-orbit" className="btn-brand inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm"><Play size={16} fill="currentColor" /> Start watching</Link>
+            <TourLink href="/watch/aurora-from-orbit" className="btn-brand inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm"><Play size={16} fill="currentColor" /> Start watching</TourLink>
             <Link href="/parties" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>Explore live parties <ArrowRight size={16} /></Link>
           </div>
           <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold" style={{ color: "var(--muted)" }}>
@@ -162,7 +163,7 @@ export default function WelcomePage() {
         <p className="font-mono text-xs uppercase tracking-[0.18em]" style={{ color: "var(--brand)" }}>Your next hangout is one link away</p>
         <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-bold sm:text-5xl">Bring the video. We&apos;ll bring everyone together.</h2>
         <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>Open a room, send the link, and watch YouTube together in perfect sync — free, on any device.</p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3"><Link href="/watch/aurora-from-orbit" className="btn-brand rounded-xl px-5 py-3 text-sm">Start watching free</Link><Link href="/parties" className="rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>See parties happening now</Link></div>
+        <div className="mt-7 flex flex-wrap justify-center gap-3"><TourLink href="/watch/aurora-from-orbit" className="btn-brand rounded-xl px-5 py-3 text-sm">Start watching free</TourLink><Link href="/parties" className="rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>See parties happening now</Link></div>
       </section>
     </div>
   );

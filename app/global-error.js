@@ -1,8 +1,10 @@
 "use client";
 import { useEffect } from "react";
+import posthog from "posthog-js";
 
 export default function GlobalError({ error, reset }) {
   useEffect(() => {
+    posthog.captureException(error);
     if (!process.env.NEXT_PUBLIC_SENTRY_DSN) return;
     import("@sentry/nextjs").then((S) => S.captureException(error)).catch(() => {});
   }, [error]);

@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth";
 import { listPresence } from "@/lib/redis";
 import { isBlockedBetween, isBanned } from "@/lib/blocks";
 import { createNotification } from "@/lib/notify";
+import { createPostHogClient } from "@/lib/posthog";
 import { runtimeFriendships, runtimeUsers } from "@/lib/runtimeStore";
 
 const clean = (h) => String(h || "").toLowerCase().replace(/^@/, "").trim();
@@ -145,12 +146,21 @@ export async function POST(req) {
     if (reverse?.status === "pending") {
       reverse.status = "accepted";
       await reverse.save();
+      const ph = createPostHogClient();
+      ph.capture({ distinctId: session.handle, event: "friend_request_accepted", properties: { friendHandle: target } });
+      await ph.shutdown();
     } else {
       await ctx.Friendship.updateOne({ requester: me._id, addressee: other._id }, { $setOnInsert: { status: "pending" } }, { upsert: true });
+      const ph = createPostHogClient();
+      ph.capture({ distinctId: target, event: "friend_request_received", properties: { toHandle: target, fromHandle: session.handle } });
+      await ph.shutdown();
     }
     createNotification({ toHandle: target, kind: "friend", text: `@${session.handle} sent you a friend request`, link: "/friends" }).catch(() => {});
   } else if (action === "accept") {
     await ctx.Friendship.updateOne({ requester: other._id, addressee: me._id, status: "pending" }, { $set: { status: "accepted" } });
+    const ph = createPostHogClient();
+    ph.capture({ distinctId: session.handle, event: "friend_request_accepted", properties: { friendHandle: target } });
+    await ph.shutdown();
     createNotification({ toHandle: target, kind: "friend", text: `@${session.handle} accepted your friend request`, link: "/friends" }).catch(() => {});
   } else if (action === "reject") {
     await ctx.Friendship.deleteOne({ requester: other._id, addressee: me._id, status: "pending" });

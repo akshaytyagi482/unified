@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getYouTubeChannel, getYouTubeVideos } from "@/lib/youtubeApi";
 import ChannelSubscribeButton from "@/components/ChannelSubscribeButton";
 import ChannelVideos from "@/components/ChannelVideos";
+import ChannelViewTracker from "@/components/ChannelViewTracker";
 
 export const dynamic = "force-dynamic";
 
@@ -80,12 +81,13 @@ export default async function ChannelPage({ params }) {
           <div className="mt-1 font-mono text-xs" style={{ color: "var(--muted)" }}>{fmt(channel.subscriberCount)} subscribers</div>
           {channel.description && <p className="mt-3 max-w-3xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>{channel.description}</p>}
         </div>
-        <ChannelSubscribeButton
-          channelId={id}
-          channelTitle={channel.title}
-          channelAvatar={channel.channelAvatar}
-          subscriberCount={channel.subscriberCount}
-        />
+      <ChannelSubscribeButton
+        channelId={id}
+        channelTitle={channel.title}
+        channelAvatar={channel.channelAvatar}
+        subscriberCount={channel.subscriberCount}
+      />
+      <ChannelViewTracker channelId={id} channelTitle={channel.title} subscriberCount={channel.subscriberCount} />
       </section>
 
       <section>

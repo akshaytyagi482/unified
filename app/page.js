@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Handshake, ThumbsUp } from "lucide-react";
 import VideoGrid from "@/components/VideoGrid";
+import PageViewTracker from "@/components/PageViewTracker";
 import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getLikedByFriends, getRecentlyWatched, getSubscriptionFeed, getVideos } from "@/lib/data";
 import { listPublicParties } from "@/lib/redis";
 import { getSession } from "@/lib/auth";
@@ -33,6 +34,7 @@ export default async function HomePage({ searchParams }) {
 
   return (
     <div className="space-y-8">
+      <PageViewTracker />
       {/* Compact welcome card — keep the dashboard and videos visible. */}
       <section
         className="card flex flex-wrap items-center gap-4 px-5 py-4"

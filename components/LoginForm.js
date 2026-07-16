@@ -3,6 +3,7 @@ import { Handshake } from "lucide-react";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import posthog from "posthog-js";
 
 // Friendly messages for the ?error=… values the OAuth callback can redirect with.
 const ERRORS = {
@@ -66,6 +67,13 @@ export default function LoginForm() {
         setBusy(false);
         return;
       }
+      const eventName = mode === "signup" ? "user_signed_up" : "user_signed_in";
+      posthog.identify(data.user.handle, {
+        name: data.user.name || data.user.handle,
+      });
+      posthog.capture(eventName, {
+        authentication_method: "handle_password",
+      });
       window.location.href = "/";
     } catch {
       setErr("Network error. Please try again.");

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
+import posthog from "posthog-js";
 
 function Logo() {
   return (
@@ -31,7 +32,12 @@ export default function Nav() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => alive && setMe(d?.user || null)).catch(() => alive && setMe(null));
+    fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => {
+      if (!alive) return;
+      const user = d?.user || null;
+      setMe(user);
+      if (user?.handle) posthog.identify(user.handle, { name: user.name || user.handle });
+    }).catch(() => alive && setMe(null));
     return () => { alive = false; };
   }, []);
 
@@ -56,10 +62,10 @@ export default function Nav() {
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  async function logout() { try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch {} window.location.href = "/"; }
+  async function logout() { try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch {} posthog.reset(); window.location.href = "/"; }
   const runSearch = () => { const term = q.trim(); if (term) router.push("/search?q=" + encodeURIComponent(term)); };
-  async function markAll() { await fetch("/api/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "readall" }) }); loadNotifs(); }
-  async function openItem(n) { setOpen(false); if (!n.read) fetch("/api/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ id: n.id }) }).catch(() => {}); if (n.link) router.push(n.link); }
+  async function markAll() { await fetch("/api/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "readall" }) }); loadNotifs(); posthog.capture("notification_cleared", { count: notifs.unread }); }
+  async function openItem(n) { setOpen(false); if (!n.read) { fetch("/api/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ id: n.id }) }).catch(() => {}); posthog.capture("notification_clicked", { notificationId: n.id }); } if (n.link) router.push(n.link); }
 
   const initial = (me?.name || me?.handle || "?").trim().charAt(0).toUpperCase();
 

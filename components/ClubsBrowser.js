@@ -6,6 +6,7 @@ import Link from "next/link";
 import VoiceChannel from "@/components/VoiceChannel";
 import ClubChat from "@/components/ClubChat";
 import ConfirmButton from "@/components/ConfirmButton";
+import posthog from "posthog-js";
 
 const im = (id, w = 640) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 
@@ -63,7 +64,7 @@ export default function ClubsBrowser({ clubs: initial }) {
   async function toggleJoin() {
     if (!requireAuth()) return;
     const d = await act({ action: "join" });
-    if (d.ok) setClub((c) => { const has = c.members?.includes(me.handle); const members = has ? c.members.filter((h) => h !== me.handle) : [...(c.members || []), me.handle]; return { ...c, members, memberCount: d.memberCount ?? (c.memberCount || 0) + (has ? -1 : 1) }; });
+    if (d.ok) { const has = club?.members?.includes(me.handle); setClub((c) => { const joined = c.members?.includes(me.handle); const members = joined ? c.members.filter((h) => h !== me.handle) : [...(c.members || []), me.handle]; return { ...c, members, memberCount: d.memberCount ?? (c.memberCount || 0) + (joined ? -1 : 1) }; }); posthog.capture(has ? "club_left" : "club_joined", { clubId: club.slug }); }
   }
 
   async function deleteClub() {
@@ -75,13 +76,14 @@ export default function ClubsBrowser({ clubs: initial }) {
   async function postThread() {
     if (!requireAuth() || !thread.trim()) return;
     const d = await act({ action: "thread", body: thread });
-    if (d.ok) { setClub((c) => ({ ...c, threads: [d.thread, ...(c.threads || [])] })); setThread(""); }
+    if (d.ok) { setClub((c) => ({ ...c, threads: [d.thread, ...(c.threads || [])] })); setThread(""); posthog.capture("club_post_created", { clubId: club.slug }); }
   }
   async function likeThread(th) {
     if (!requireAuth()) return;
     const liked = (th.likedBy || []).includes(me.handle);
     setClub((c) => ({ ...c, threads: c.threads.map((x) => (x._id === th._id ? { ...x, likes: (x.likes || 0) + (liked ? -1 : 1), likedBy: liked ? (x.likedBy || []).filter((h) => h !== me.handle) : [...(x.likedBy || []), me.handle] } : x)) }));
     const d = await act({ action: "likethread", id: th._id });
+    if (d.ok && !liked) posthog.capture("club_post_liked", { clubId: club.slug, postId: th._id });
     if (d.ok && typeof d.likes === "number") setClub((c) => ({ ...c, threads: c.threads.map((x) => (x._id === th._id ? { ...x, likes: d.likes } : x)) }));
   }
   async function delThread(th) { if (!requireAuth()) return; setClub((c) => ({ ...c, threads: c.threads.filter((x) => x._id !== th._id) })); await act({ action: "delthread", id: th._id }); }

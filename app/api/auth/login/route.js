@@ -6,6 +6,17 @@ import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
 import { verifyPassword } from "@/lib/password";
 import { runtimeUsers } from "@/lib/runtimeStore";
+import { createPostHogClient } from "@/lib/posthog";
+
+async function captureAuthentication(handle, authenticationMethod) {
+  const posthog = createPostHogClient();
+  posthog.capture({
+    distinctId: handle,
+    event: "user_authenticated",
+    properties: { authentication_method: authenticationMethod },
+  });
+  await posthog.shutdown();
+}
 
 export async function POST(req) {
   const { handle, password } = await req.json().catch(() => ({}));
@@ -26,6 +37,7 @@ export async function POST(req) {
     }
     if (user.banned) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
     await setSession({ handle: user.handle, name: user.name });
+    await captureAuthentication(user.handle, "handle_password");
     return Response.json({ ok: true, user: { handle: user.handle, name: user.name } });
   }
 
@@ -34,5 +46,6 @@ export async function POST(req) {
     return Response.json({ ok: false, error: "Login is unavailable (no database configured)." }, { status: 503 });
   if (!runtimeUsers.some((u) => u.handle === id)) runtimeUsers.push({ handle: id, name: id, avatar: "", bio: "", hoursWatched: 0 });
   await setSession({ handle: id, name: id });
+  await captureAuthentication(id, "handle_password");
   return Response.json({ ok: true, user: { handle: id, name: id }, dev: true });
 }

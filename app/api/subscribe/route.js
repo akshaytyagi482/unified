@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { runtimeSubscriptions } from "@/lib/runtimeStore";
+import { createPostHogClient } from "@/lib/posthog";
 
 const cleanSub = (s) => ({
   id: String(s._id || `${s.subscriberHandle}:${s.channelId}`),
@@ -47,22 +48,35 @@ export async function POST(req) {
     channelAvatar: String(b.channelAvatar || ""),
     subscriberCount: Number(b.subscriberCount || 0),
   };
+  const captureSubscriptionToggle = async (subscribed) => {
+    const posthog = createPostHogClient();
+    posthog.capture({
+      distinctId: session.handle,
+      event: "channel_subscription_toggled",
+      properties: { subscribed },
+    });
+    await posthog.shutdown();
+  };
   const conn = await connectDB();
   if (conn) {
     const Subscription = (await import("@/models/Subscription")).default;
     const existing = await Subscription.findOne({ subscriberHandle: session.handle, channelId });
     if (existing) {
       await existing.deleteOne();
+      await captureSubscriptionToggle(false);
       return Response.json({ ok: true, subscribed: false });
     }
     await Subscription.create(doc);
+    await captureSubscriptionToggle(true);
     return Response.json({ ok: true, subscribed: true });
   }
   const i = runtimeSubscriptions.findIndex((s) => s.subscriberHandle === session.handle && s.channelId === channelId);
   if (i >= 0) {
     runtimeSubscriptions.splice(i, 1);
+    await captureSubscriptionToggle(false);
     return Response.json({ ok: true, subscribed: false });
   }
   runtimeSubscriptions.unshift({ _id: "sub_" + Math.random().toString(36).slice(2, 8), ...doc });
+  await captureSubscriptionToggle(true);
   return Response.json({ ok: true, subscribed: true });
 }

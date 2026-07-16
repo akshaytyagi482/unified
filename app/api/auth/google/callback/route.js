@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import { cookies } from "next/headers";
 import { setSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
+import { createPostHogClient } from "@/lib/posthog";
 
 const site = () => process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -61,6 +62,13 @@ export async function GET(req) {
     } else {
       await setSession({ handle, name });
     }
+    const posthog = createPostHogClient();
+    posthog.capture({
+      distinctId: handle,
+      event: "user_authenticated",
+      properties: { authentication_method: "google" },
+    });
+    await posthog.shutdown();
     return Response.redirect(`${site()}/`, 302);
   } catch {
     return Response.redirect(`${site()}/login?error=oauth_failed`, 302);

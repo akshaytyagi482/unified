@@ -8,6 +8,7 @@ import { connectDB } from "@/lib/mongodb";
 import { rateLimit } from "@/lib/redis";
 import { runtimeClubs, clubState } from "@/lib/runtimeStore";
 import { isBanned } from "@/lib/blocks";
+import { createPostHogClient } from "@/lib/posthog";
 
 const slugify = (s) =>
   String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "club";
@@ -54,5 +55,8 @@ export async function POST(request) {
     runtimeClubs.unshift({ slug, name, description, accent, banner, creatorHandle: session.handle, memberCount: 0 });
     clubState(slug).members.add(session.handle);
   }
+  const ph = createPostHogClient();
+  ph.capture({ distinctId: session.handle, event: "club_created", properties: { clubId: slug, isPrivate: Boolean(b.private) } });
+  await ph.shutdown();
   return NextResponse.json({ ok: true, slug });
 }

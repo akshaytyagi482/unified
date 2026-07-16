@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
+import posthog from "posthog-js";
 
 /**
  * The club hangout — a live, ephemeral chat room per club over the realtime
@@ -32,6 +33,7 @@ export default function ClubChat({ slug, clubName, me }) {
     const line = { id: "cc" + Date.now() + Math.random(), who: myName, handle: me.handle, body, at: Date.now() };
     setLines((prev) => [...prev, line]);
     if (socket) socket.emit("comm:message", { channel, line });
+    posthog.capture("club_message_sent", { clubId: slug });
     setDraft("");
   };
 
