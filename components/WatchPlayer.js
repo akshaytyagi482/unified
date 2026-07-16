@@ -603,7 +603,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
             {!ready && <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm" style={{ color: "var(--muted)" }}>Loading player...</div>}
           </div>
 
-          <WebcamStrip />
+          {partyOpen && <WebcamStrip />}
 
           <div className="card mt-3 p-3">
           <div className="mb-1 flex items-center gap-3 text-xs">
