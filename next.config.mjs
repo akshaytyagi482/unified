@@ -16,7 +16,7 @@ const csp = [
   "media-src 'self' blob:",
   // 'self' lets the party dock embed the site's own watch page (?embed=1).
   "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
-  "connect-src 'self' https://oauth2.googleapis.com https://openidconnect.googleapis.com https://us.i.posthog.com https://us-assets.i.posthog.com https://www.clarity.ms ws: wss:",
+  "connect-src 'self' https://oauth2.googleapis.com https://openidconnect.googleapis.com https://us.i.posthog.com https://us-assets.i.posthog.com https://www.clarity.ms https://*.ingest.us.sentry.io https://*.ingest.sentry.io ws: wss:",
   "form-action 'self'",
   "frame-ancestors 'self'",
   "base-uri 'self'",
