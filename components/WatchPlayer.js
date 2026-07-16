@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
 import { WebcamStageProvider, useWebcamStage, Tile } from "@/components/WebcamStageContext";
 import { parseYouTubeId, ytThumb } from "@/lib/youtube";
-import { PartyPopper, ThumbsUp, ThumbsDown, Share2, Play, Hand, Check, ChevronUp, ChevronDown, RectangleHorizontal } from "lucide-react";
+import { PartyPopper, ThumbsUp, ThumbsDown, Share2, Play, Hand, Check, ChevronUp, ChevronDown, RectangleHorizontal, MessageSquare, ListMusic, Users, PanelRightOpen, PanelRightClose } from "lucide-react";
 import posthog from "posthog-js";
 
 let ytReady = null;
@@ -127,6 +127,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
   const watchedRef = useRef(0); // seconds of real playback not yet reported
   const [isEmbed, setIsEmbed] = useState(false);
   const [partyTab, setPartyTab] = useState(tab);
+  const [partyPanelOpen, setPartyPanelOpen] = useState(true);
   useEffect(() => { setPartyTab(tab); }, [tab]);
   const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty));
   const [ready, setReady] = useState(false);
@@ -187,8 +188,15 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
   useEffect(() => { try { const n = sessionStorage.getItem("youtoo-guest-name"); if (n) setGuestName(n); } catch {} }, []);
   useEffect(() => { try { setTheater(localStorage.getItem("youtoo:theater") === "1"); } catch {} }, []);
   useEffect(() => { try { if (localStorage.getItem("youtoo:party-people") === "0") setPeopleOpen(false); } catch {} }, []);
+  useEffect(() => { try { if (localStorage.getItem("youtoo:party-panel") === "0") setPartyPanelOpen(false); } catch {} }, []);
   const togglePeople = () => {
     setPeopleOpen((v) => { try { localStorage.setItem("youtoo:party-people", v ? "0" : "1"); } catch {} return !v; });
+  };
+  const togglePartyPanel = () => {
+    setPartyPanelOpen((open) => {
+      try { localStorage.setItem("youtoo:party-panel", open ? "0" : "1"); } catch {}
+      return !open;
+    });
   };
   useEffect(() => {
     fetch("/api/rate?slug=" + encodeURIComponent(video.slug), { credentials: "same-origin" })
@@ -596,7 +604,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
 
   return (
       <WebcamStageProvider socket={socket} partyId={partyId} connected={connected} isEmbed={isEmbed}>
-      <div className={`grid gap-6 ${partyOpen && !theater ? "lg:grid-cols-[1fr_320px]" : ""}`}>
+      <div className={`grid gap-6 ${partyOpen && !theater ? (partyPanelOpen ? "lg:grid-cols-[minmax(0,1fr)_360px]" : "lg:grid-cols-[minmax(0,1fr)_52px]") : ""}`}>
         <div>
           <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>
             <div className="aspect-video w-full" style={{ filter: FILTERS[filter] }}><div ref={containerRef} className="h-full w-full" /></div>
@@ -742,8 +750,24 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
         </div>
       </div>
 
-      {partyOpen && <div className="space-y-4">
-        <div className="card p-4">
+      {partyOpen && <aside className={`party-page-panel ${partyPanelOpen ? "is-open" : "is-minimized"}`} aria-label="Party panel">
+        <div className="party-page-panel-header">
+          {partyPanelOpen && <h2 className="font-display text-sm font-bold">Party Panel</h2>}
+          <button onClick={togglePartyPanel} className="party-panel-toggle" aria-label={partyPanelOpen ? "Minimize party panel" : "Maximize party panel"} title={partyPanelOpen ? "Minimize panel" : "Maximize panel"}>
+            {partyPanelOpen ? <PanelRightClose size={17} aria-hidden /> : <PanelRightOpen size={17} aria-hidden />}
+          </button>
+        </div>
+        {partyPanelOpen && <>
+        <div className="party-page-tabs" role="tablist" aria-label="Party panel tabs">
+          {[{ key: "chat", label: "Party chat", Icon: MessageSquare }, { key: "playlist", label: "Party playlist", Icon: ListMusic }, { key: "people", label: "Party members", Icon: Users }].map(({ key, label, Icon }) => (
+            <button key={key} role="tab" aria-selected={partyTab === key} onClick={() => setPartyTab(key)} className="party-page-tab" data-active={partyTab === key ? "true" : "false"} title={label}>
+              <Icon size={16} aria-hidden />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="party-page-panel-content">
+        {partyTab === "people" && <div className="card p-4">
           <div className="flex items-center justify-between">
             <button onClick={togglePeople} className="flex min-w-0 items-center gap-1.5" aria-expanded={peopleOpen} aria-label={peopleOpen ? "Collapse party members" : "Expand party members"}>
               <h2 className="font-display text-sm font-bold">Watch Party</h2>
@@ -778,9 +802,9 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
           </>}
           {copyNote && <div className="mt-2 break-all text-[10px]" style={{ color: "var(--brand)" }}>{copyNote}</div>}
           <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : "local mode - run `npm run socket` for real sync"}</div>
-        </div>
+        </div>}
 
-        <div className="card p-4">
+        {partyTab === "playlist" && <div className="card p-4">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold" style={{ color: "var(--muted)" }}>Party playlist</h3>
             <span className="font-mono text-[10px]" style={{ color: "var(--muted-2)" }}>{queue.length ? `${queue.length} queued` : "auto-plays next"}</span>
@@ -858,9 +882,9 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
               </div>
             </div>
           )}
-        </div>
+        </div>}
 
-        <div className="card flex h-80 flex-col p-4">
+        {partyTab === "chat" && <div className="card flex h-80 flex-col p-4">
           <h3 className="mb-2 text-xs font-semibold" style={{ color: "var(--muted)" }}>Party chat</h3>
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
             {chat.length === 0 && <div className="text-[11px]" style={{ color: "var(--muted-2)" }}>Say hi to the party...</div>}
@@ -871,8 +895,10 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
             <button onClick={sendChat} className="btn-brand rounded-lg px-3 text-sm">Send</button>
           </div>
           <p className="mt-2 text-[10px]" style={{ color: "var(--muted-2)" }}>Party chat is live-only and isn&apos;t saved.</p>
+        </div>}
         </div>
-      </div>}
+        </>}
+      </aside>}
     </div>
   </WebcamStageProvider>
   );
