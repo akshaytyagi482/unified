@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Maximize2, Minimize2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, X, MessageSquare, ListMusic, Users } from "lucide-react";
 
 const KEY = "youtoo-active-party";
 
@@ -77,9 +77,9 @@ export default function PartyDock() {
   if (!party || onPartyPage || !embedSrc) return null;
 
   const TABS = [
-    { key: "chat", label: "Chat" },
-    { key: "playlist", label: "Playlist" },
-    { key: "people", label: "People" },
+    { key: "chat", label: "Chat", Icon: MessageSquare },
+    { key: "playlist", label: "Playlist", Icon: ListMusic },
+    { key: "people", label: "People", Icon: Users },
   ];
 
   return (
@@ -95,9 +95,14 @@ export default function PartyDock() {
       </div>
 
       <div className="party-tabbar">
-        {TABS.map((t) => (
-          <button key={t.key} className="party-tab" data-active={tab === t.key ? "true" : "false"} onClick={() => setTab(t.key)}>{t.label}</button>
-        ))}
+        {TABS.map((t) => {
+          const Icon = t.Icon;
+          return (
+            <button key={t.key} className="party-tab" data-active={tab === t.key ? "true" : "false"} onClick={() => setTab(t.key)} title={t.label}>
+              <Icon size={16} aria-hidden />
+            </button>
+          );
+        })}
         <button onClick={() => setMaximized((v) => !v)} className="grid place-items-center px-2" style={{ color: "var(--muted)" }} title={maximized ? "Minimize panel" : "Maximize panel"}>
           {maximized ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
         </button>
