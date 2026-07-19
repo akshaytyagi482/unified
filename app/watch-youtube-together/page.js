@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, Check, Copy, MessageCircle, MonitorSmartphone, Play, Smartphone, Users, Wifi, Wrench } from "lucide-react";
+import { ArrowRight, Check, Copy, MessageCircle, MonitorSmartphone, Play, Radio, Smartphone, Sparkles, Users, Wifi, Wrench } from "lucide-react";
+import WelcomeMode from "@/components/WelcomeMode";
 
 export const dynamic = "force-dynamic";
 
@@ -122,11 +123,17 @@ export default function WatchYouTubeTogetherPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-14 pb-10">
+    <div className="wyt-page mx-auto max-w-7xl space-y-16 pb-16">
+      <WelcomeMode />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <header className="wyt-header">
+        <Link href="/welcome" className="flex items-center gap-2.5" aria-label="YouToo home"><span className="wyt-logo-mark"><Play size={15} fill="currentColor" /></span><span className="font-display text-[22px] font-extrabold tracking-tight">You<span style={{ color: "var(--brand)" }}>too</span></span></Link>
+        <div className="flex items-center gap-2"><Link href="/welcome" className="hidden rounded-full px-3 py-1.5 text-xs font-semibold sm:inline-flex" style={{ color: "var(--ink)" }}>How it works</Link><Link href="/watch/aurora-from-orbit" className="btn-brand rounded-full px-4 py-2 text-xs">Start watching</Link></div>
+      </header>
 
       {/* 1. The direct answer, up top — what a person with the problem needs first. */}
-      <section className="wyt-hero relative overflow-hidden rounded-3xl px-6 py-12 sm:px-10 sm:py-16">
+      <section className="wyt-hero wyt-reveal relative overflow-hidden rounded-[2rem] px-6 py-14 sm:px-10 sm:py-20">
+        <div className="wyt-grid" aria-hidden="true" /><div className="wyt-orb wyt-orb-one" aria-hidden="true" /><div className="wyt-orb wyt-orb-two" aria-hidden="true" />
         <div className="wyt-kicker"><Users size={14} /> Watching together, made simple</div>
         <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
           How to watch YouTube with friends

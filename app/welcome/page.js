@@ -75,6 +75,7 @@ export default function WelcomePage() {
       <section className="welcome-hero relative overflow-hidden rounded-3xl px-5 py-12 sm:px-10 sm:py-16 lg:px-14 lg:py-20">
         <div className="welcome-orb welcome-orb-one" />
         <div className="welcome-orb welcome-orb-two" />
+        <div className="welcome-starfield" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
         <div className="relative max-w-3xl">
           <div className="welcome-kicker"><Sparkles size={14} /> The better way to watch together</div>
           <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
@@ -93,7 +94,7 @@ export default function WelcomePage() {
             <span className="inline-flex items-center gap-1.5"><Check size={14} style={{ color: "var(--brand)" }} /> Works on phone and desktop</span>
           </div>
         </div>
-        <div className="welcome-preview" aria-hidden="true">
+        <div className="welcome-preview welcome-preview-float" aria-hidden="true">
           <div className="welcome-preview-bar"><span /><span /><span /></div>
           <div className="welcome-preview-video"><div className="welcome-preview-play"><Play size={23} fill="currentColor" /></div><div className="welcome-preview-live">LIVE PARTY · 3 FRIENDS</div></div>
           <div className="welcome-preview-chat"><span>Alex joined the party</span><b>Ready when you are ✨</b><span className="self">Let&apos;s go</span></div>

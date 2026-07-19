@@ -167,6 +167,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
   const [descOpen, setDescOpen] = useState(false);
   const queueRef = useRef([]);
   const isHostRef = useRef(false);
+  const partySyncRef = useRef({ anchor: 0, isPlaying: true });
   const socketRef = useRef(null);
   const currentIdRef = useRef(video.youtubeId);
   const cap = 30;
@@ -316,6 +317,18 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
           onReady: () => { setReady(true); const d = player.getDuration && player.getDuration(); if (d) setDur(d); },
           onStateChange: (e) => {
             const S = window.YT.PlayerState;
+            // Viewers can use YouTube's local controls, but cannot change the
+            // shared timeline. Immediately return them to the host's state.
+            if (partyOpenRef.current && !isHostRef.current && !applyingRemote.current && (e.data === S.PLAYING || e.data === S.PAUSED)) {
+              const sync = partySyncRef.current;
+              applyingRemote.current = true;
+              try {
+                player.seekTo(sync.anchor || 0, true);
+                if (sync.isPlaying) player.playVideo(); else player.pauseVideo();
+              } catch {}
+              setTimeout(() => { applyingRemote.current = false; }, 600);
+              return;
+            }
             if (e.data === S.PLAYING) { playingRef.current = true; if (partyOpenRef.current) posthog.capture("watch_party_resume", { partyId }); emitAnchor(true); }
             else if (e.data === S.PAUSED) { playingRef.current = false; if (partyOpenRef.current) posthog.capture("watch_party_pause", { partyId }); emitAnchor(false); }
             else if (e.data === S.ENDED) {
@@ -354,7 +367,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
             fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(payload) }).catch(() => {});
           }
         }
-        if (partyOpenRef.current && playingRef.current && socket && !applyingRemote.current && Math.abs(ct - lastAnchor.current) >= 3) {
+        if (partyOpenRef.current && isHostRef.current && playingRef.current && socket && !applyingRemote.current && Math.abs(ct - lastAnchor.current) >= 3) {
           lastAnchor.current = ct;
           posthog.capture("watch_party_seek", { partyId, anchor_seconds: Math.round(ct), by: isHostRef.current ? "host" : "viewer" });
           socket.emit("party:anchor", { partyId, anchor: ct, isPlaying: true });
@@ -378,7 +391,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
   }, [video.youtubeId]);
 
   function emitAnchor(isPlaying) {
-    const p = playerRef.current; if (!partyOpenRef.current || !p || !socket || applyingRemote.current) return;
+    const p = playerRef.current; if (!partyOpenRef.current || !isHostRef.current || !p || !socket || applyingRemote.current) return;
     const ct = p.getCurrentTime ? p.getCurrentTime() : 0; lastAnchor.current = ct;
     socket.emit("party:anchor", { partyId, anchor: ct, isPlaying });
   }
@@ -396,6 +409,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
 
     const onSync = ({ anchor, isPlaying }) => {
       const p = playerRef.current; if (!p || !p.seekTo) return;
+      partySyncRef.current = { anchor: Math.max(0, Number(anchor) || 0), isPlaying: Boolean(isPlaying) };
       applyingRemote.current = true;
       try {
         const cur = p.getCurrentTime ? p.getCurrentTime() : 0;
@@ -470,7 +484,11 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, partyId, me, partyOpen, guestName]);
 
-  const seekTo = (sec) => { const p = playerRef.current; if (p && p.seekTo) { p.seekTo(sec, true); p.playVideo && p.playVideo(); } };
+  const seekTo = (sec) => {
+    if (partyOpen && !isHost) return;
+    const p = playerRef.current;
+    if (p && p.seekTo) { p.seekTo(sec, true); p.playVideo && p.playVideo(); }
+  };
   const dropPin = async (emoji) => {
     const p = playerRef.current; const at = p && p.getCurrentTime ? p.getCurrentTime() : t;
     const note = noteDraft.trim().slice(0, 140);
@@ -536,6 +554,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
     const duration = joinTs.current ? Math.round((Date.now() - joinTs.current) / 1000) : 0;
     posthog.capture("watch_party_left", { partyId, duration_seconds: duration, participants: members, isHost: Boolean(isHost) });
     joinTs.current = null;
+    socket?.emit("party:leave", { partyId, abandonHost: isHost });
     setPartyOpen(false);
     endPartySession();
   };

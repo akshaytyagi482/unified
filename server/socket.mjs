@@ -118,7 +118,8 @@ async function savePartyState(partyId, party) {
   try {
     await redis.set(`party:${partyId}`, JSON.stringify({ anchor: party.anchor, isPlaying: party.isPlaying, hostHandle: party.hostHandle, visibility: party.visibility, video: party.video, queue: party.queue || [], suggestions: party.suggestions || [], updatedAt: Date.now() }), "EX", 60 * 60 * 6);
   } catch {}
-  publicUpsert(partyId, party);
+  if (partyRoster(party).length) publicUpsert(partyId, party);
+  else publicRemove(partyId);
 }
 
 // ---- Public party registry (the home page's "live parties" rail) ----
@@ -173,13 +174,9 @@ function removePartySocket(partyId, socketId) {
     io.to(partyId).emit("rtc:stage-count", { count: party.stage.size, cap: 8 });
   }
   const members = partyRoster(party);
-  if (!members.length) { parties.delete(partyId); publicRemove(partyId); return; }
-  if (!members.some((user) => user.handle === party.hostHandle)) {
-    // Succession prefers signed-in members — guests have no host controls,
-    // so a guest host would leave the party unmanageable.
-    const successor = members.find((user) => !user.guest) || members[0];
-    party.hostHandle = successor.handle;
-  }
+  // Ownership belongs to the host account, not a short-lived socket. This
+  // keeps the host in charge while the persistent party dock reconnects.
+  if (!members.length) { publicRemove(partyId); savePartyState(partyId, party); return; }
   broadcastParty(partyId, party);
   publicUpsert(partyId, party);
 }
@@ -263,7 +260,8 @@ io.on("connection", (socket) => {
       parties.set(partyId, {
         anchor: saved?.anchor || 0,
         isPlaying: saved?.isPlaying ?? true,
-        hostHandle: member.handle,
+        // A restored party keeps its original host while the dock reconnects.
+        hostHandle: saved?.hostHandle || member.handle,
         // Public listing requires a signed-in host — guests can't spam the rail.
         visibility: saved?.visibility || (visibility === "public" && !member.guest ? "public" : "private"),
         video: saved?.video || sanitizeVideo({ ...video, slug: video?.slug || partyId }) || { slug: partyId, title: "", thumbnail: "", youtubeId: "" },
@@ -373,9 +371,27 @@ io.on("connection", (socket) => {
     io.to(partyId).emit("party:sync", { anchor: 0, isPlaying: true });
     savePartyState(partyId, party);
   });
-  socket.on("party:leave", (partyId) => {
+  socket.on("party:leave", (payload) => {
+    const partyId = typeof payload === "string" ? payload : payload?.partyId;
+    const abandonHost = Boolean(payload && typeof payload === "object" && payload.abandonHost);
+    const party = parties.get(partyId);
+    const wasHost = party?.members.get(socket.id)?.handle === party?.hostHandle;
     socket.leave(partyId);
     removePartySocket(partyId, socket.id);
+    // Transfer ownership only when the host deliberately leaves the party.
+    if (abandonHost && wasHost) {
+      const active = parties.get(partyId);
+      const members = active ? partyRoster(active) : [];
+      const successor = members.find((user) => !user.guest) || members[0];
+      if (active && successor) {
+        active.hostHandle = successor.handle;
+        broadcastParty(partyId, active);
+        savePartyState(partyId, active);
+      } else if (active) {
+        parties.delete(partyId);
+        publicRemove(partyId);
+      }
+    }
   });
   socket.on("party:host", ({ partyId, handle }) => {
     const party = parties.get(partyId);
@@ -399,10 +415,11 @@ io.on("connection", (socket) => {
   });
   socket.on("party:anchor", ({ partyId, anchor, isPlaying }) => {
     const party = parties.get(partyId);
-    if (!party) return;
-    party.anchor = anchor;
-    party.isPlaying = isPlaying;
-    socket.to(partyId).emit("party:sync", { anchor, isPlaying });
+    if (!hostActor(party)) return;
+    const safeAnchor = Math.max(0, Number(anchor) || 0);
+    party.anchor = safeAnchor;
+    party.isPlaying = Boolean(isPlaying);
+    socket.to(partyId).emit("party:sync", { anchor: safeAnchor, isPlaying: party.isPlaying });
     savePartyState(partyId, party);
   });
 
