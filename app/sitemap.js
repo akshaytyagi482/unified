@@ -25,12 +25,5 @@ export default async function sitemap() {
     priority,
   }));
 
-  const videoRoutes = videos.map((v) => ({
-    url: `${SITE_URL}/watch/${v.slug}`,
-    lastModified: v.publishedAt ? new Date(v.publishedAt) : new Date(),
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
-
-  return [...staticRoutes, ...videoRoutes];
+  return [...staticRoutes];
 }
