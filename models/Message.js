@@ -10,9 +10,15 @@ const LineSchema = new mongoose.Schema(
     author: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     authorName: String,
     body: String,
-    kind: { type: String, enum: ["text", "video", "sticker"], default: "text" },
+    kind: { type: String, enum: ["text", "video", "sticker", "media"], default: "text" },
     videoId: String, // YouTube id when kind === "video"
     sticker: String, // sticker key/emoji when kind === "sticker"
+    mediaUrl: String, // approved https image/GIF URL when kind === "media"
+    replyTo: { id: String, authorName: String, body: String },
+    reactions: [{ emoji: String, handles: [String] }],
+    pinned: { type: Boolean, default: false },
+    deletedFor: [String],
+    readBy: [{ handle: String, at: Date }],
     edited: { type: Boolean, default: false },
     at: { type: Date, default: Date.now },
   },

@@ -496,6 +496,11 @@ io.on("connection", (socket) => {
     io.to("dm:" + thread).emit("dm:message", { thread, line });
     for (const handle of memberHandles) socket.to("user:" + handle).emit("dm:inbox", { thread });
   });
+  socket.on("dm:update", ({ thread, type, line, lineId, memberHandles = [] }) => {
+    io.to("dm:" + thread).emit("dm:update", { thread, type, line, lineId });
+    for (const handle of memberHandles) socket.to("user:" + handle).emit("dm:inbox", { thread });
+  });
+  socket.on("dm:typing", ({ thread, typing }) => socket.to("dm:" + thread).emit("dm:typing", { thread, handle: socket.data.user?.handle || "Someone", typing: Boolean(typing) }));
 
   // Legacy generic chat room (kept for compatibility)
   socket.on("chat:room", (room) => socket.join(room));

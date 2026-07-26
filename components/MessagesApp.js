@@ -1,5 +1,5 @@
 "use client";
-import { Trash2, Pencil, Flag, Ban } from "lucide-react";
+import { Trash2, Pencil, Flag, Ban, Reply, Pin, Search, ImagePlus, X, CheckCheck } from "lucide-react";
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
@@ -56,6 +56,10 @@ export default function MessagesApp() {
   const [flash, setFlash] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteHandle, setInviteHandle] = useState("");
+  const [replyTo, setReplyTo] = useState(null);
+  const [search, setSearch] = useState("");
+  const [typing, setTyping] = useState("");
+  const [presence, setPresence] = useState([]);
   const scrollRef = useRef(null);
 
   const say = (m) => { setFlash(m); setTimeout(() => setFlash(""), 2500); };
@@ -76,7 +80,7 @@ export default function MessagesApp() {
 
   useEffect(() => {
     if (!activeId) return;
-    fetch("/api/messages/" + activeId, { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setThread(d.thread); });
+    fetch("/api/messages/" + activeId, { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) { setThread(d.thread); const last = d.thread.lines?.[d.thread.lines.length - 1]; if (last && last.authorName !== me?.handle) fetch("/api/messages/" + activeId, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "read", lineId: last.id }) }).catch(() => {}); } });
     if (socket) socket.emit("dm:join", activeId);
   }, [activeId, socket]);
 
@@ -93,8 +97,16 @@ export default function MessagesApp() {
       setThread((t) => (!t || t.lines?.some((l) => l.id === line.id) ? t : { ...t, lines: [...(t.lines || []), line] }));
     };
     socket.on("dm:message", onMsg);
-    return () => socket.off("dm:message", onMsg);
+    const onUpdate = ({ thread: tid, type, line, lineId }) => {
+      if (tid !== activeId) return;
+      setThread((t) => !t ? t : { ...t, lines: type === "delete" ? t.lines.filter((x) => x.id !== lineId) : t.lines.map((x) => x.id === line?.id ? line : x) });
+    };
+    const onTyping = ({ thread: tid, handle, typing: isTyping }) => { if (tid === activeId && handle !== me?.handle) setTyping(isTyping ? `${handle} is typing…` : ""); };
+    socket.on("dm:update", onUpdate); socket.on("dm:typing", onTyping);
+    return () => { socket.off("dm:message", onMsg); socket.off("dm:update", onUpdate); socket.off("dm:typing", onTyping); };
   }, [socket, activeId, loadConvos]);
+
+  useEffect(() => { if (!socket) return; const onPresence = (rows) => setPresence(Array.isArray(rows) ? rows : []); socket.on("presence:update", onPresence); socket.emit("presence:request"); return () => socket.off("presence:update", onPresence); }, [socket]);
 
   // A DM can be hidden locally from this inbox. When either participant sends
   // a new message, the server clears that hidden state and signals this room
@@ -107,6 +119,12 @@ export default function MessagesApp() {
   }, [socket, loadConvos]);
 
   useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, [thread]);
+  useEffect(() => {
+    if (!socket || !activeId) return;
+    socket.emit("dm:typing", { thread: activeId, typing: Boolean(draft) });
+    const timeout = setTimeout(() => socket.emit("dm:typing", { thread: activeId, typing: false }), 1600);
+    return () => clearTimeout(timeout);
+  }, [draft, socket, activeId]);
 
   const appendLine = (line) => setThread((t) => (t && !t.lines?.some((l) => l.id === line.id) ? { ...t, lines: [...(t.lines || []), line] } : t));
 
@@ -114,7 +132,7 @@ export default function MessagesApp() {
     const d = await fetch("/api/messages/" + activeId, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(payload) }).then((r) => r.json()).catch(() => ({}));
     if (d.ok && d.line) { appendLine(d.line); if (socket) socket.emit("dm:message", { thread: activeId, line: d.line, memberHandles: d.memberHandles || [] }); }
   }
-  const send = () => { if (draft.trim()) { post({ body: draft.trim() }); setDraft(""); setEmoji(false); } };
+  const send = () => { if (draft.trim()) { post({ body: draft.trim(), replyTo }); setDraft(""); setReplyTo(null); setEmoji(false); socket?.emit("dm:typing", { thread: activeId, typing: false }); } };
   const sendSticker = (s) => post({ sticker: s });
 
   async function createGroup() {
@@ -129,11 +147,21 @@ export default function MessagesApp() {
     const prevLines = thread?.lines || [];
     setThread((t) => (t ? { ...t, lines: t.lines.filter((x) => x.id !== l.id) } : t));
     const d = await fetch("/api/messages/" + activeId, { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ lineId: l.id }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok) socket?.emit("dm:update", { thread: activeId, type: "delete", lineId: l.id, memberHandles: thread?.memberHandles || [] });
     if (!d.ok) {
       setThread((t) => (t ? { ...t, lines: prevLines } : t));
       say(d.error || "Could not delete message.");
     }
   }
+  async function deleteForMe(l) {
+    const d = await fetch("/api/messages/" + activeId, { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ lineId: l.id, scope: "me" }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok) setThread((t) => t ? { ...t, lines: t.lines.filter((x) => x.id !== l.id) } : t);
+  }
+  async function messageAction(action, l, emoji) {
+    const d = await fetch("/api/messages/" + activeId, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action, lineId: l.id, emoji }) }).then((r) => r.json()).catch(() => ({}));
+    if (d.ok) { setThread((t) => t ? { ...t, lines: t.lines.map((x) => x.id === l.id ? d.line : x), pinned: action === "pin" ? (d.line.pinned ? [...(t.pinned || []).filter((x) => x.id !== l.id), d.line] : (t.pinned || []).filter((x) => x.id !== l.id)) : t.pinned } : t); socket?.emit("dm:update", { thread: activeId, type: action, line: d.line, memberHandles: thread?.memberHandles || [] }); }
+  }
+  const sendMedia = () => { const mediaUrl = window.prompt("Paste a direct https image or GIF URL"); if (mediaUrl) post({ mediaUrl, replyTo }); };
   async function saveEdit(l) {
     const nb = editText.trim(); if (!nb) { setEditingId(null); return; }
     const prevLines = thread?.lines || [];
@@ -143,7 +171,7 @@ export default function MessagesApp() {
     if (!d.ok) {
       setThread((t) => (t ? { ...t, lines: prevLines } : t));
       say(d.error || "Could not edit message.");
-    }
+    } else socket?.emit("dm:update", { thread: activeId, type: "edit", line: { ...l, body: nb, edited: true }, memberHandles: thread?.memberHandles || [] });
   }
   async function reportLine(l) {
     await fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ targetType: "message", targetId: l.id, context: activeId, reason: "Reported from chat" }) });
@@ -168,7 +196,9 @@ export default function MessagesApp() {
     setActiveId(null); setThread(null); await loadConvos();
   }
 
-  const visibleLines = (thread?.lines || []).filter((l) => mine(l) || !blocked.includes(l.authorName));
+  const visibleLines = (thread?.lines || []).filter((l) => (mine(l) || !blocked.includes(l.authorName)) && (!search || `${l.authorName} ${l.body}`.toLowerCase().includes(search.toLowerCase())));
+  const otherHandle = thread?.memberHandles?.find((h) => h !== me?.handle);
+  const otherPresence = presence.find((p) => p.handle === otherHandle);
 
   return (
     <div>
@@ -206,8 +236,9 @@ export default function MessagesApp() {
             <>
               <div className="flex items-center gap-3 border-b px-4 py-3" style={{ borderColor: "var(--line)" }}>
                 <span className="grid h-9 w-9 place-items-center rounded-full text-sm font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(thread.title || "?").charAt(0).toUpperCase()}</span>
-                <div><div className="text-sm font-semibold">{thread.title}</div>{thread.kind === "group" && <div className="font-mono text-[11px]" style={{ color: "var(--muted)" }}>{thread.members}/{CAP} members</div>}</div>
+                <div><div className="text-sm font-semibold">{thread.title}</div><div className="font-mono text-[11px]" style={{ color: otherPresence?.presence === "watching" ? "var(--brand)" : "var(--muted)" }}>{thread.kind === "group" ? `${thread.members}/${CAP} members` : otherPresence?.presence === "watching" ? "Watching now" : otherPresence ? "● Online" : "○ Offline"}</div></div>
                 <div className="ml-auto flex items-center gap-2">
+                  <div className="relative hidden sm:block"><Search size={13} className="absolute left-2 top-2" style={{ color: "var(--muted)" }} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" className="w-28 rounded-lg py-1 pl-6 pr-2 text-[11px] outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} /></div>
                   <span className="font-mono text-[10px]" style={{ color: socket ? "var(--brand)" : "var(--muted)" }}>{socket ? "● live" : "○ local"}</span>
                   {thread.kind === "group" && <button onClick={() => setInviteOpen((v) => !v)} className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>＋ Invite</button>}
                   <button onClick={leaveConvo} title={thread.kind === "dm" ? "Delete chat" : "Leave conversation"} className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>{thread.kind === "dm" ? "Delete chat" : "Leave"}</button>
@@ -223,9 +254,11 @@ export default function MessagesApp() {
 
               {flash && <div className="px-4 py-1.5 text-[11px]" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{flash}</div>}
 
+              {thread.pinned?.length > 0 && <div className="flex gap-2 overflow-x-auto border-b px-4 py-2 text-[11px]" style={{ borderColor: "var(--line)", background: "var(--panel-3)" }}><Pin size={13} style={{ color: "var(--brand)" }} />{thread.pinned.map((l) => <button key={l.id} onClick={() => document.getElementById(`message-${l.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} className="shrink-0 rounded px-2 py-0.5" style={{ border: "1px solid var(--line-2)" }}>{l.body || l.sticker || "Media"}</button>)}</div>}
+
               <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto p-4">
                 {visibleLines.map((l, i) => (
-                  <div key={l.id || i} className={`group flex items-center gap-2 ${mine(l) ? "flex-row-reverse" : "flex-row"}`}>
+                  <div id={`message-${l.id}`} key={l.id || i} className={`group flex items-center gap-2 ${mine(l) ? "flex-row-reverse" : "flex-row"}`}>
                     <div className={`flex min-w-0 max-w-[80%] flex-col ${mine(l) ? "items-end" : "items-start"}`}>
                       {editingId === l.id ? (
                         <div className="w-64 max-w-full">
@@ -234,24 +267,33 @@ export default function MessagesApp() {
                         </div>
                       ) : l.kind === "sticker" ? (
                         <div className="text-4xl">{l.sticker}</div>
+                      ) : l.kind === "media" ? (
+                        <div className="overflow-hidden rounded-xl" style={{ maxWidth: 260, border: "1px solid var(--line-2)" }}><img src={l.mediaUrl} alt="Shared media" className="max-h-72 w-full object-cover" />{l.body && <div className="px-2 py-1 text-xs">{l.body}</div>}</div>
                       ) : l.kind === "video" ? (
                         <div>{thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="mb-0.5 block text-[10px] font-bold" style={{ color: "var(--muted)" }}>{l.authorName}</Link>}<VideoBubble id={l.videoId} note={l.body} /></div>
                       ) : (
                         <div className="message-bubble min-w-0 break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2 text-sm" style={{ background: mine(l) ? "var(--brand)" : "var(--panel-3)", color: mine(l) ? "var(--brand-ink)" : "var(--ink)" }}>
                           {thread.kind === "group" && !mine(l) && <Link href={"/u/" + l.authorName} className="block text-[10px] font-bold opacity-70">{l.authorName}</Link>}
+                          {l.replyTo && <button onClick={() => document.getElementById(`message-${l.replyTo.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} className="mb-1 block max-w-full truncate border-l-2 pl-2 text-left text-[10px] opacity-70"><b>{l.replyTo.authorName}</b> · {l.replyTo.body}</button>}
                           <MessageText body={l.body} onJoinParty={joinParty} />{l.edited && <span className="ml-1 text-[10px] opacity-60">· edited</span>}
                         </div>
                       )}
+                      <div className="mt-1 flex flex-wrap gap-1"><button onClick={() => messageAction("react", l, "❤️")} className="rounded-full px-1.5 py-0.5 text-[11px]" style={{ background: "var(--panel-3)", border: "1px solid var(--line)" }}>❤️ {l.reactions?.find((r) => r.emoji === "❤️")?.handles?.length || ""}</button><button onClick={() => messageAction("react", l, "😂")} className="rounded-full px-1.5 py-0.5 text-[11px]" style={{ background: "var(--panel-3)", border: "1px solid var(--line)" }}>😂 {l.reactions?.find((r) => r.emoji === "😂")?.handles?.length || ""}</button>{mine(l) && l.readBy?.length > 0 && <span className="inline-flex items-center gap-1 text-[10px]" style={{ color: "var(--muted)" }}><CheckCheck size={12} /> Seen by {l.readBy.length}</span>}</div>
                     </div>
                     {editingId !== l.id && (
                       <div className="flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                         {mine(l) ? (
                           <>
+                            <IconBtn title="Reply" onClick={() => setReplyTo({ id: l.id, authorName: l.authorName, body: l.body || l.sticker || "Media" })}><Reply size={11} aria-hidden /></IconBtn>
+                            <IconBtn title={l.pinned ? "Unpin" : "Pin"} onClick={() => messageAction("pin", l)}><Pin size={11} aria-hidden /></IconBtn>
                             {l.kind === "text" && <IconBtn title="Edit" onClick={() => { setEditingId(l.id); setEditText(l.body); }}><Pencil size={11} aria-hidden /></IconBtn>}
                             <IconBtn title="Delete" onClick={() => delLine(l)}><Trash2 size={12} aria-hidden /></IconBtn>
                           </>
                         ) : (
                           <>
+                            <IconBtn title="Reply" onClick={() => setReplyTo({ id: l.id, authorName: l.authorName, body: l.body || l.sticker || "Media" })}><Reply size={11} aria-hidden /></IconBtn>
+                            <IconBtn title="Pin" onClick={() => messageAction("pin", l)}><Pin size={11} aria-hidden /></IconBtn>
+                            <IconBtn title="Delete for me" onClick={() => deleteForMe(l)}><Trash2 size={11} aria-hidden /></IconBtn>
                             <IconBtn title="Report" onClick={() => reportLine(l)}><Flag size={11} aria-hidden /></IconBtn>
                             <IconBtn title={`Block @${l.authorName}`} onClick={() => blockUser(l.authorName)}><Ban size={11} aria-hidden /></IconBtn>
                           </>
@@ -270,6 +312,8 @@ export default function MessagesApp() {
                 </div>
               )}
 
+              {(replyTo || typing) && <div className="flex items-center gap-2 border-t px-3 py-1.5 text-[11px]" style={{ borderColor: "var(--line)", color: "var(--muted)" }}>{replyTo ? <><Reply size={12} /><span className="min-w-0 flex-1 truncate">Replying to <b>{replyTo.authorName}</b>: {replyTo.body}</span><button onClick={() => setReplyTo(null)}><X size={13} /></button></> : <span className="animate-pulse">{typing}</span>}</div>}
+              <button onClick={sendMedia} className="mx-3 mb-1 inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: "var(--brand)" }}><ImagePlus size={13} /> Share image or GIF</button>
               <div className="flex items-center gap-2 border-t p-3" style={{ borderColor: "var(--line)" }}>
                 <button onClick={() => setEmoji((v) => !v)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-lg" style={{ border: "1px solid var(--line-2)" }} title="Emoji & stickers">😊</button>
                 <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="Message… (paste a YouTube link to share a video)" className="field" />
