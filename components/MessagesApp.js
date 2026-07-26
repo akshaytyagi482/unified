@@ -46,7 +46,6 @@ function ReactionBar({ line, me, open, onToggle, onReact }) {
   return (
     <div className="message-reaction-bar" data-empty={reactions.length === 0 ? "true" : "false"}>
       {reactions.map((reaction) => <button key={reaction.emoji} onClick={() => onReact(reaction.emoji)} className="message-reaction-chip" data-active={reaction.handles?.includes(me?.handle) ? "true" : "false"}>{reaction.emoji} <span>{reaction.handles?.length}</span></button>)}
-      <button onClick={onToggle} className="message-reaction-add" aria-label="Add reaction" title="Add reaction"><SmilePlus size={14} /></button>
       {open && <div className="message-reaction-picker">{QUICK_REACTIONS.map((reaction) => <button key={reaction} onClick={() => onReact(reaction)}>{reaction}</button>)}</div>}
     </div>
   );
@@ -271,7 +270,7 @@ export default function MessagesApp() {
 
               <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto p-4">
                 {visibleLines.map((l, i) => (
-                  <div id={`message-${l.id}`} key={l.id || i} className={`group flex items-center gap-2 ${mine(l) ? "flex-row-reverse" : "flex-row"}`}>
+                  <div id={`message-${l.id}`} key={l.id || i} className={`group relative flex items-center gap-2 ${mine(l) ? "flex-row-reverse" : "flex-row"}`}>
                     <div className={`message-content flex min-w-0 max-w-[80%] flex-col ${mine(l) ? "items-end" : "items-start"}`}>
                       {editingId === l.id ? (
                         <div className="w-64 max-w-full">
@@ -295,9 +294,10 @@ export default function MessagesApp() {
                       <ReactionBar line={l} me={me} open={reactionPicker === l.id} onToggle={() => setReactionPicker((id) => id === l.id ? null : l.id)} onReact={(reaction) => { messageAction("react", l, reaction); setReactionPicker(null); }} />
                     </div>
                     {editingId !== l.id && (
-                      <div className="flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                      <div className={`absolute z-10 flex gap-1 rounded-lg p-1 opacity-100 shadow-lg transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 ${mine(l) ? "right-1 top-1" : "left-1 top-1"}`} style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}>
                         {mine(l) ? (
                           <>
+                            <IconBtn title="Add reaction" onClick={() => setReactionPicker((id) => id === l.id ? null : l.id)}><SmilePlus size={12} aria-hidden /></IconBtn>
                             <IconBtn title="Reply" onClick={() => setReplyTo({ id: l.id, authorName: l.authorName, body: l.body || l.sticker || "Media" })}><Reply size={11} aria-hidden /></IconBtn>
                             <IconBtn title={l.pinned ? "Unpin" : "Pin"} onClick={() => messageAction("pin", l)}><Pin size={11} aria-hidden /></IconBtn>
                             {l.kind === "text" && <IconBtn title="Edit" onClick={() => { setEditingId(l.id); setEditText(l.body); }}><Pencil size={11} aria-hidden /></IconBtn>}
@@ -305,6 +305,7 @@ export default function MessagesApp() {
                           </>
                         ) : (
                           <>
+                            <IconBtn title="Add reaction" onClick={() => setReactionPicker((id) => id === l.id ? null : l.id)}><SmilePlus size={12} aria-hidden /></IconBtn>
                             <IconBtn title="Reply" onClick={() => setReplyTo({ id: l.id, authorName: l.authorName, body: l.body || l.sticker || "Media" })}><Reply size={11} aria-hidden /></IconBtn>
                             <IconBtn title="Pin" onClick={() => messageAction("pin", l)}><Pin size={11} aria-hidden /></IconBtn>
                             <IconBtn title="Delete for me" onClick={() => deleteForMe(l)}><Trash2 size={11} aria-hidden /></IconBtn>
