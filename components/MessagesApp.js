@@ -46,7 +46,6 @@ function ReactionBar({ line, me, open, onToggle, onReact }) {
   return (
     <div className="message-reaction-bar" data-empty={reactions.length === 0 ? "true" : "false"}>
       {reactions.map((reaction) => <button key={reaction.emoji} onClick={() => onReact(reaction.emoji)} className="message-reaction-chip" data-active={reaction.handles?.includes(me?.handle) ? "true" : "false"}>{reaction.emoji} <span>{reaction.handles?.length}</span></button>)}
-      {open && <div className="message-reaction-picker">{QUICK_REACTIONS.map((reaction) => <button key={reaction} onClick={() => onReact(reaction)}>{reaction}</button>)}</div>}
     </div>
   );
 }
@@ -313,6 +312,7 @@ export default function MessagesApp() {
                             <IconBtn title={`Block @${l.authorName}`} onClick={() => blockUser(l.authorName)}><Ban size={11} aria-hidden /></IconBtn>
                           </>
                         )}
+                        {reactionPicker === l.id && <div className="message-action-picker">{QUICK_REACTIONS.map((reaction) => <button key={reaction} onClick={() => { messageAction("react", l, reaction); setReactionPicker(null); }}>{reaction}</button>)}</div>}
                       </div>
                     )}
                   </div>
