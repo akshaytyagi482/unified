@@ -312,6 +312,16 @@ body[data-welcome="true"] .min-h-screen > div > .fixed { display: none; }
 .party-page-panel-content { max-height: min(70vh, 760px); overflow-y: auto; padding: .75rem; }
 .party-page-panel-content .card { box-shadow: none; }
 
+/* Compact message reactions: only chosen reactions remain visible. */
+.message-content > .mt-1.flex.flex-wrap.gap-1 { display: none; }
+.message-reaction-bar { position: relative; display: flex; align-items: center; gap: .25rem; min-height: 0; margin-top: .2rem; }
+.message-reaction-bar[data-empty="true"] { height: 0; margin: 0; }.message-reaction-bar[data-empty="true"] .message-reaction-add { position: absolute; top: .18rem; }
+.message-reaction-chip, .message-reaction-add { display: inline-flex; align-items: center; justify-content: center; gap: .22rem; min-height: 1.45rem; padding: .08rem .42rem; border: 1px solid var(--line-2); border-radius: 999px; font-size: .72rem; color: var(--ink); background: var(--panel-3); transition: transform .15s ease, border-color .15s ease, background .15s ease; }
+.message-reaction-chip:hover, .message-reaction-add:hover { transform: translateY(-1px); border-color: var(--brand); }
+.message-reaction-chip[data-active="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 14%, var(--panel-3)); }
+.message-reaction-add { width: 1.45rem; padding: 0; color: var(--muted); opacity: 0; }.group:hover .message-reaction-add, .message-reaction-add:focus { opacity: 1; }
+.message-reaction-picker { position: absolute; z-index: 12; bottom: calc(100% + .4rem); display: flex; gap: .15rem; padding: .3rem; border: 1px solid var(--line-2); border-radius: .7rem; background: var(--panel); box-shadow: 0 12px 28px rgba(0,0,0,.3); }.message-reaction-picker button { display: grid; width: 1.8rem; height: 1.8rem; place-items: center; border-radius: .45rem; font-size: 1rem; }.message-reaction-picker button:hover { background: var(--panel-3); transform: scale(1.12); }
+
 @media (max-width: 700px) {
   .party-panel, .party-panel.maximized, .friends-drawer { width: 100vw; max-width: 100vw; }
   .party-page-panel, .party-page-panel.is-minimized { width: 100%; }

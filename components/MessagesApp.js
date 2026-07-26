@@ -1,5 +1,5 @@
 "use client";
-import { Trash2, Pencil, Flag, Ban, Reply, Pin, Search, ImagePlus, X, CheckCheck } from "lucide-react";
+import { Trash2, Pencil, Flag, Ban, Reply, Pin, Search, ImagePlus, X, CheckCheck, SmilePlus } from "lucide-react";
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import posthog from "posthog-js";
 const EMOJIS = ["😀","😂","😍","🔥","👏","🎬","😭","💯","👀","🙌","🥹","✨"];
 const STICKERS = ["🎉","❤️","😂","👍","🔥","🍿","🚀","🌌"];
 const CAP = 30;
+const QUICK_REACTIONS = ["❤️", "👍", "😂", "🔥"];
 
 function VideoBubble({ id, note }) {
   const [play, setPlay] = useState(false);
@@ -40,6 +41,17 @@ function MessageText({ body, onJoinParty }) {
   });
 }
 
+function ReactionBar({ line, me, open, onToggle, onReact }) {
+  const reactions = line.reactions || [];
+  return (
+    <div className="message-reaction-bar" data-empty={reactions.length === 0 ? "true" : "false"}>
+      {reactions.map((reaction) => <button key={reaction.emoji} onClick={() => onReact(reaction.emoji)} className="message-reaction-chip" data-active={reaction.handles?.includes(me?.handle) ? "true" : "false"}>{reaction.emoji} <span>{reaction.handles?.length}</span></button>)}
+      <button onClick={onToggle} className="message-reaction-add" aria-label="Add reaction" title="Add reaction"><SmilePlus size={14} /></button>
+      {open && <div className="message-reaction-picker">{QUICK_REACTIONS.map((reaction) => <button key={reaction} onClick={() => onReact(reaction)}>{reaction}</button>)}</div>}
+    </div>
+  );
+}
+
 export default function MessagesApp() {
   const socket = useSocket();
   const [me, setMe] = useState(null);
@@ -60,6 +72,7 @@ export default function MessagesApp() {
   const [search, setSearch] = useState("");
   const [typing, setTyping] = useState("");
   const [presence, setPresence] = useState([]);
+  const [reactionPicker, setReactionPicker] = useState(null);
   const scrollRef = useRef(null);
 
   const say = (m) => { setFlash(m); setTimeout(() => setFlash(""), 2500); };
@@ -259,7 +272,7 @@ export default function MessagesApp() {
               <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto p-4">
                 {visibleLines.map((l, i) => (
                   <div id={`message-${l.id}`} key={l.id || i} className={`group flex items-center gap-2 ${mine(l) ? "flex-row-reverse" : "flex-row"}`}>
-                    <div className={`flex min-w-0 max-w-[80%] flex-col ${mine(l) ? "items-end" : "items-start"}`}>
+                    <div className={`message-content flex min-w-0 max-w-[80%] flex-col ${mine(l) ? "items-end" : "items-start"}`}>
                       {editingId === l.id ? (
                         <div className="w-64 max-w-full">
                           <input value={editText} onChange={(e) => setEditText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveEdit(l); if (e.key === "Escape") setEditingId(null); }} className="field" autoFocus />
@@ -279,6 +292,7 @@ export default function MessagesApp() {
                         </div>
                       )}
                       <div className="mt-1 flex flex-wrap gap-1"><button onClick={() => messageAction("react", l, "❤️")} className="rounded-full px-1.5 py-0.5 text-[11px]" style={{ background: "var(--panel-3)", border: "1px solid var(--line)" }}>❤️ {l.reactions?.find((r) => r.emoji === "❤️")?.handles?.length || ""}</button><button onClick={() => messageAction("react", l, "😂")} className="rounded-full px-1.5 py-0.5 text-[11px]" style={{ background: "var(--panel-3)", border: "1px solid var(--line)" }}>😂 {l.reactions?.find((r) => r.emoji === "😂")?.handles?.length || ""}</button>{mine(l) && l.readBy?.length > 0 && <span className="inline-flex items-center gap-1 text-[10px]" style={{ color: "var(--muted)" }}><CheckCheck size={12} /> Seen by {l.readBy.length}</span>}</div>
+                      <ReactionBar line={l} me={me} open={reactionPicker === l.id} onToggle={() => setReactionPicker((id) => id === l.id ? null : l.id)} onReact={(reaction) => { messageAction("react", l, reaction); setReactionPicker(null); }} />
                     </div>
                     {editingId !== l.id && (
                       <div className="flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
