@@ -323,6 +323,11 @@ body[data-welcome="true"] .min-h-screen > div > .fixed { display: none; }
 .message-reaction-picker { position: absolute; z-index: 12; bottom: calc(100% + .4rem); display: flex; gap: .15rem; padding: .3rem; border: 1px solid var(--line-2); border-radius: .7rem; background: var(--panel); box-shadow: 0 12px 28px rgba(0,0,0,.3); }.message-reaction-picker button { display: grid; width: 1.8rem; height: 1.8rem; place-items: center; border-radius: .45rem; font-size: 1rem; }.message-reaction-picker button:hover { background: var(--panel-3); transform: scale(1.12); }
 .message-action-picker { position: absolute; top: calc(100% + .35rem); right: 0; display: flex; gap: .12rem; padding: .28rem; border: 1px solid var(--line-2); border-radius: .65rem; background: var(--panel); box-shadow: 0 12px 28px rgba(0,0,0,.3); }.message-action-picker button { display: grid; width: 1.8rem; height: 1.8rem; place-items: center; border-radius: .42rem; font-size: 1rem; }.message-action-picker button:hover { background: var(--panel-3); transform: scale(1.1); }
 
+@media (hover: hover) {
+  .group:hover .message-actions-bar { opacity: 1; }
+  .group:focus-within .message-actions-bar { opacity: 1; }
+}
+
 @media (max-width: 700px) {
   .party-panel, .party-panel.maximized, .friends-drawer { width: 100vw; max-width: 100vw; }
   .party-page-panel, .party-page-panel.is-minimized { width: 100%; }

@@ -71,7 +71,9 @@ export default function MessagesApp() {
   const [typing, setTyping] = useState("");
   const [presence, setPresence] = useState([]);
   const [reactionPicker, setReactionPicker] = useState(null);
+  const [activeMessageActions, setActiveMessageActions] = useState(null);
   const scrollRef = useRef(null);
+  const longPressRef = useRef(null);
 
   const say = (m) => { setFlash(m); setTimeout(() => setFlash(""), 2500); };
   const joinParty = (url) => window.dispatchEvent(new CustomEvent("youtoo:join-party", { detail: { url } }));
@@ -269,7 +271,7 @@ export default function MessagesApp() {
 
               <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto p-4">
                 {visibleLines.map((l, i) => (
-                  <div id={`message-${l.id}`} key={l.id || i} className={`group relative flex items-center gap-2 ${mine(l) ? "flex-row-reverse" : "flex-row"}`}>
+                  <div id={`message-${l.id}`} key={l.id || i} onTouchStart={() => { longPressRef.current = setTimeout(() => setActiveMessageActions(l.id), 450); }} onTouchEnd={() => { if (longPressRef.current) clearTimeout(longPressRef.current); }} onTouchMove={() => { if (longPressRef.current) clearTimeout(longPressRef.current); }} className={`group relative flex items-center gap-2 ${mine(l) ? "flex-row-reverse" : "flex-row"}`}>
                     <div className={`message-content flex min-w-0 max-w-[80%] flex-col ${mine(l) ? "items-end" : "items-start"}`}>
                       {editingId === l.id ? (
                         <div className="w-64 max-w-full">
@@ -293,7 +295,7 @@ export default function MessagesApp() {
                       <ReactionBar line={l} me={me} open={reactionPicker === l.id} onToggle={() => setReactionPicker((id) => id === l.id ? null : l.id)} onReact={(reaction) => { messageAction("react", l, reaction); setReactionPicker(null); }} />
                     </div>
                     {editingId !== l.id && (
-                      <div className={`absolute z-10 flex gap-1 rounded-lg p-1 opacity-100 shadow-lg transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 ${mine(l) ? "right-1 top-1" : "left-1 top-1"}`} style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}>
+                      <div className={`absolute z-10 flex gap-1 rounded-lg p-1 shadow-lg transition ${activeMessageActions === l.id ? "opacity-100" : "pointer-events-none opacity-0"} sm:pointer-events-auto sm:opacity-0 message-actions-bar ${mine(l) ? "right-1 top-1" : "left-1 top-1"}`} style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}>
                         {mine(l) ? (
                           <>
                             <IconBtn title="Add reaction" onClick={() => setReactionPicker((id) => id === l.id ? null : l.id)}><SmilePlus size={12} aria-hidden /></IconBtn>
