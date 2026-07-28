@@ -65,8 +65,14 @@ export default async function HomePage({ searchParams }) {
 
       {/* Public watch parties happening right now — instant "join in" */}
       <section id="recommended">
-        <h2 className="home-section-title">Recommended for you</h2>
-        {filtered.length ? <VideoGrid videos={filtered.slice(0, 8)} /> : <EmptyVideos />}
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <h2 className="mb-0 home-section-title">Recommended for you</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/#recommended" className="chip" data-active={activeCat === "" ? "true" : "false"}>All</Link>
+            {CATEGORIES.map((c) => <Link key={c.key} href={`/?cat=${c.key}#recommended`} className="chip" data-active={activeCat === c.key ? "true" : "false"}>{c.icon} {c.label}</Link>)}
+          </div>
+        </div>
+        {filtered.length ? <VideoGrid videos={filtered.slice(0, 8)} /> : <div className="home-empty"><b>No videos in {categoryByKey(activeCat)?.label || "this category"} yet.</b><span>Try another category or browse everything.</span><Link href="/#recommended">Show all videos</Link></div>}
       </section>
 
       <section>
@@ -199,15 +205,6 @@ export default async function HomePage({ searchParams }) {
       )}
 
       {/* Category chips — real filters */}
-      <div className="flex flex-wrap gap-2">
-        <Link href="/" className="chip" data-active={activeCat === "" ? "true" : "false"}>All</Link>
-        {CATEGORIES.map((c) => (
-          <Link key={c.key} href={`/?cat=${c.key}`} className="chip" data-active={activeCat === c.key ? "true" : "false"}>
-            {c.icon} {c.label}
-          </Link>
-        ))}
-      </div>
-
     </div>
   );
 }

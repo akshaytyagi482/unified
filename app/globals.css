@@ -9,20 +9,20 @@
    whole UI recolors by swapping one attribute (see ThemeProvider).
    ============================================================ */
 :root {
-  --bg: #071310;
-  --panel: #0c1c19;
-  --panel-2: #102723;
-  --panel-3: #16342d;
-  --line: rgba(6, 231, 196, 0.12);
-  --line-2: rgba(6, 231, 196, 0.2);
+  --bg: #05090c;
+  --panel: #0b1115;
+  --panel-2: #10171c;
+  --panel-3: #172127;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.12);
   --brand: #06e7c4;
   --brand-2: #0fbfae;
   --brand-ink: #04140f;
   --coral: #ff5d73;
   --amber: #ffc94a;
   --ink: #e9fbf5;
-  --muted: #7f9e97;
-  --muted-2: #516b64;
+  --muted: #91a0a8;
+  --muted-2: #59656c;
   --glow: rgba(6, 231, 196, 0.3);
 }
 
@@ -57,8 +57,8 @@ body {
   -webkit-font-smoothing: antialiased;
   /* Soft brand glows anchored to the corners. */
   background-image:
-    radial-gradient(1100px 620px at 88% -8%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 60%),
-    radial-gradient(900px 520px at -6% 108%, color-mix(in srgb, var(--brand-2) 8%, transparent), transparent 60%);
+    radial-gradient(1100px 620px at 88% -8%, color-mix(in srgb, var(--brand) 3%, transparent), transparent 60%),
+    radial-gradient(900px 520px at -6% 108%, color-mix(in srgb, var(--brand-2) 2%, transparent), transparent 60%);
   background-attachment: fixed;
 }
 
