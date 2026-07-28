@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Handshake, ThumbsUp } from "lucide-react";
 import VideoGrid from "@/components/VideoGrid";
+import HomeHero from "@/components/HomeHero";
 import PageViewTracker from "@/components/PageViewTracker";
-import { enrichAchievementStats, getFriendRecommendations, getFriendsWatching, getLikedByFriends, getRecentlyWatched, getSubscriptionFeed, getVideos } from "@/lib/data";
+import { enrichAchievementStats, getClubs, getFriendRecommendations, getFriendsWatching, getLikedByFriends, getRecentlyWatched, getSubscriptionFeed, getVideos } from "@/lib/data";
 import { listPublicParties } from "@/lib/redis";
 import { getSession } from "@/lib/auth";
 import { CATEGORIES, categoryByKey } from "@/lib/categories";
@@ -16,8 +17,9 @@ export default async function HomePage({ searchParams }) {
   const activeCat = categoryByKey(typeof sp?.cat === "string" ? sp.cat : "")?.key || "";
 
   const session = await getSession();
-  const [videos, liveParties, friendsWatching, subFeed, friendRecs, myStats, recentlyWatched, likedByFriends] = await Promise.all([
+  const [videos, clubs, liveParties, friendsWatching, subFeed, friendRecs, myStats, recentlyWatched, likedByFriends] = await Promise.all([
     getVideos(),
+    getClubs(),
     listPublicParties(),
     session ? getFriendsWatching(session.handle) : [],
     session ? getSubscriptionFeed(session.handle) : [],
@@ -33,11 +35,12 @@ export default async function HomePage({ searchParams }) {
   const spotlightTitle = friendsWatching.length ? "Watching now with friends" : "Popular on YouToo";
 
   return (
-    <div className="space-y-8">
+    <div className="home-page space-y-10">
       <PageViewTracker />
+      <HomeHero />
       {/* Compact welcome card — keep the dashboard and videos visible. */}
       <section
-        className="card flex flex-wrap items-center gap-4 px-5 py-4"
+        className="card flex flex-wrap items-center gap-4 px-5 py-4 lg:hidden"
         style={{
           border: "1px solid var(--line-2)",
           background: "var(--panel)",
@@ -61,6 +64,28 @@ export default async function HomePage({ searchParams }) {
       </section>
 
       {/* Public watch parties happening right now — instant "join in" */}
+      <section id="recommended">
+        <h2 className="home-section-title">Recommended for you</h2>
+        {filtered.length ? <VideoGrid videos={filtered.slice(0, 8)} /> : <EmptyVideos />}
+      </section>
+
+      <section>
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <h2 className="home-section-title">Popular Clubs</h2>
+          <Link href="/clubs" className="text-sm font-semibold" style={{ color: "var(--brand)" }}>View all</Link>
+        </div>
+        {clubs.length ? (
+          <div className="home-club-grid">
+            {clubs.slice(0, 4).map((club) => (
+              <Link key={club.slug} href="/clubs" className="home-club-card">
+                {club.banner ? <img src={club.banner} alt="" className="home-club-avatar" /> : <span className="home-club-avatar">{club.name?.[0] || "C"}</span>}
+                <div><h3>{club.name}</h3><p>{club.description}</p><small>{(club.memberCount || 0).toLocaleString()} members</small></div>
+              </Link>
+            ))}
+          </div>
+        ) : <div className="home-empty"><b>No clubs yet.</b><span>Create the first community around your favorite topic.</span><Link href="/clubs">Create a club</Link></div>}
+      </section>
+
       {liveParties.length > 0 && (
         <section>
           <div className="mb-3 flex items-center gap-2">
@@ -183,17 +208,6 @@ export default async function HomePage({ searchParams }) {
         ))}
       </div>
 
-      {/* Main feed */}
-      <section>
-        <h2 className="mb-3 font-display text-lg font-bold">
-          {activeCat ? categoryByKey(activeCat).label : "Recommended"}
-        </h2>
-        {filtered.length ? <VideoGrid videos={filtered} /> : (
-          activeCat
-            ? <div className="rounded-xl px-4 py-6 text-sm" style={{ border: "1px solid var(--line)", color: "var(--muted)" }}>Nothing in {categoryByKey(activeCat).label} yet. <Link href="/" style={{ color: "var(--brand)" }}>Show everything</Link></div>
-            : <EmptyVideos />
-        )}
-      </section>
     </div>
   );
 }

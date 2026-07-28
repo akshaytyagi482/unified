@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/lib/useSocket";
-import { User, Users } from "lucide-react";
+import { CircleHelp, MessageSquare, Palette, User, Users } from "lucide-react";
 import posthog from "posthog-js";
 
 // Lightweight pub/sub so the Nav's "Friends" toggle can control the
@@ -102,8 +102,6 @@ export default function Nav() {
         </div>
 
         <div className="ml-auto flex items-center gap-2 shrink-0">
-          <Link href="/feedback" className="hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }} title="Send feedback">Feedback</Link>
-
           <div className="relative" ref={bellRef}>
             <button onClick={() => { setOpen((v) => !v); if (!open) loadNotifs(); }} className="relative grid h-9 w-9 place-items-center rounded-full" style={{ background: "var(--panel)", border: "1px solid var(--line)" }} aria-label="Notifications">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" strokeWidth="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>
@@ -168,6 +166,16 @@ export default function Nav() {
                     </Link>
                     <Link href="/subscriptions" onClick={() => setProfileOpen(false)}>
                       <Users size={15} aria-hidden /> Subscriptions
+                    </Link>
+                    <Link href="/customize" onClick={() => setProfileOpen(false)}>
+                      <Palette size={15} aria-hidden /> Customize
+                    </Link>
+                    <div className="divider" />
+                    <Link href="/feedback" onClick={() => setProfileOpen(false)}>
+                      <MessageSquare size={15} aria-hidden /> Send feedback
+                    </Link>
+                    <Link href="/welcome" onClick={() => setProfileOpen(false)}>
+                      <CircleHelp size={15} aria-hidden /> Help
                     </Link>
                     <div className="divider" />
                     <button onClick={() => { setProfileOpen(false); logout(); }}>

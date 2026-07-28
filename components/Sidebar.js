@@ -10,15 +10,12 @@ const items = [
   { href: "/", label: "Home", icon: "M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
   { href: "/parties", label: "Watch Parties", icon: "M4 5h16v14H4zM10 9l5 3-5 3z" },
   { href: "/subscriptions", label: "Subscriptions", icon: "M4 6h16M4 10h16M9 14l6 4-6 4z" },
-  { href: "/liked", label: "Liked Videos", icon: "M7 10v11M3 10h4l4-7a2 2 0 0 1 2 2v5h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7" },
   { href: "/history", label: "History", icon: "M12 8v4l3 3M21 12a9 9 0 1 1-9-9c3.6 0 6.7 2.1 8.1 5.1" },
   { href: "/clubs", label: "Channel Clubs", icon: "M17 21v-2a4 4 0 0 0-3-3.87M9 21v-2a4 4 0 0 1 3-3.87M12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" },
   { href: "/bounties", label: "Bounty Board", icon: "M12 2 4 6v6c0 5 8 8 8 8s8-3 8-8V6z" },
   { href: "/messages", label: "Messages", icon: "M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" },
   { href: "/studio", label: "Creator Studio", icon: "M3 3h18v14H3zM8 21h8M12 17v4" },
   { href: "/achievements", label: "Achievements", icon: "M12 15a5 5 0 100-10 5 5 0 000 10zM8 13l-1 8 5-3 5 3-1-8" },
-  { href: "/customize", label: "Customize", icon: "M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5" },
-  { href: "/feedback", label: "Send feedback", icon: "M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM9 21h6M10 17v4M14 17v4" },
 ];
 
 export default function Sidebar() {
