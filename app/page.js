@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Handshake, ThumbsUp } from "lucide-react";
 import VideoGrid from "@/components/VideoGrid";
 import HomeHero from "@/components/HomeHero";
+import RecommendedRail from "@/components/RecommendedRail";
 import PageViewTracker from "@/components/PageViewTracker";
 import { enrichAchievementStats, getClubs, getFriendRecommendations, getFriendsWatching, getLikedByFriends, getRecentlyWatched, getSubscriptionFeed, getVideos } from "@/lib/data";
 import { listPublicParties } from "@/lib/redis";
@@ -30,7 +31,11 @@ export default async function HomePage({ searchParams }) {
   ]);
   const needsFriends = Boolean(session && myStats && (myStats.friendsCount || 0) === 0);
 
-  const filtered = activeCat ? videos.filter((v) => categoryByKey(v.category)?.key === activeCat) : videos;
+  const exactCategoryVideos = activeCat ? videos.filter((v) => categoryByKey(v.category)?.key === activeCat) : videos;
+  // A popular YouTube feed cannot promise one result for every niche. Keep the
+  // rail useful and label that state instead of presenting an empty filter.
+  const categoryFallback = Boolean(activeCat && exactCategoryVideos.length === 0);
+  const filtered = categoryFallback ? videos : exactCategoryVideos;
   const spotlight = friendsWatching.length ? friendsWatching : videos.slice(0, 4);
   const spotlightTitle = friendsWatching.length ? "Watching now with friends" : "Popular on YouToo";
 
@@ -66,13 +71,13 @@ export default async function HomePage({ searchParams }) {
       {/* Public watch parties happening right now — instant "join in" */}
       <section id="recommended">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-          <h2 className="mb-0 home-section-title">Recommended for you</h2>
+          <div><h2 className="mb-0 home-section-title">Recommended for you</h2>{categoryFallback && <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>No fresh {categoryByKey(activeCat)?.label} picks right now — showing popular videos instead.</p>}</div>
           <div className="flex flex-wrap gap-2">
             <Link href="/#recommended" className="chip" data-active={activeCat === "" ? "true" : "false"}>All</Link>
             {CATEGORIES.map((c) => <Link key={c.key} href={`/?cat=${c.key}#recommended`} className="chip" data-active={activeCat === c.key ? "true" : "false"}>{c.icon} {c.label}</Link>)}
           </div>
         </div>
-        {filtered.length ? <VideoGrid videos={filtered.slice(0, 8)} /> : <div className="home-empty"><b>No videos in {categoryByKey(activeCat)?.label || "this category"} yet.</b><span>Try another category or browse everything.</span><Link href="/#recommended">Show all videos</Link></div>}
+        {filtered.length ? <RecommendedRail videos={filtered} /> : <div className="home-empty"><b>No videos yet.</b><span>Start watching videos to personalize your recommendations.</span></div>}
       </section>
 
       <section>

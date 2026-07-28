@@ -126,9 +126,12 @@ body {
 .home-hero-secondary { border: 1px solid rgba(255,255,255,.18); color: var(--ink); }
 .home-hero-secondary:hover { background: rgba(255,255,255,.07); }
 .home-hero-media { position: relative; min-width: 0; overflow: hidden; }
-.home-hero-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .8s ease; }
-.home-hero-media img.is-active { opacity: 1; }
+.home-hero-track { display: flex; height: 100%; transition: transform .85s cubic-bezier(.22,.8,.25,1); }
+.home-hero-track.no-transition { transition: none; }
+.home-hero-track img { width: 100%; height: 100%; flex: 0 0 100%; object-fit: cover; }
 .home-hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #111 0%, rgba(17,17,17,.5) 10%, transparent 42%), linear-gradient(0deg, rgba(0,0,0,.35), transparent 45%); pointer-events: none; }
+.home-hero-arrow { position: absolute; z-index: 3; top: 50%; display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; color: #fff; background: rgba(5,9,12,.62); translate: 0 -50%; opacity: 0; transition: opacity .2s ease, background .2s ease; }
+.home-hero-media:hover .home-hero-arrow, .home-hero-arrow:focus-visible { opacity: 1; }.home-hero-arrow:hover { background: var(--brand); color: var(--brand-ink); }.home-hero-arrow-left { left: 1rem; }.home-hero-arrow-right { right: 1rem; }
 .home-hero-dots { position: absolute; z-index: 3; bottom: 1.15rem; left: 50%; display: flex; gap: .5rem; translate: -50%; }
 .home-hero-dots button { width: 8px; height: 8px; padding: 0; border-radius: 999px; background: rgba(255,255,255,.35); transition: width .2s ease, background .2s ease; }
 .home-hero-dots button.is-active { width: 24px; background: var(--brand); }
@@ -142,9 +145,11 @@ body {
 .home-club-card small { display: block; margin-top: .55rem; color: var(--brand); font: .67rem var(--font-mono); }
 .home-empty { display: flex; min-height: 130px; flex-direction: column; align-items: flex-start; justify-content: center; gap: .4rem; padding: 1.5rem; border: 1px solid rgba(255,255,255,.06); border-radius: 20px; background: #111; color: var(--muted); font-size: .9rem; }
 .home-empty b { color: var(--ink); font-size: 1rem; }.home-empty a { margin-top: .45rem; font-weight: 700; color: var(--brand); }
+.recommended-rail-wrap { position: relative; }.recommended-rail { display: flex; gap: 1rem; overflow-x: auto; padding: 0 3.75rem .6rem 0; scroll-snap-type: x mandatory; scrollbar-width: none; }.recommended-rail::-webkit-scrollbar { display: none; }.recommended-rail-card { width: calc((100% - 3rem) / 4); min-width: 220px; flex: 0 0 calc((100% - 3rem) / 4); scroll-snap-align: start; }.recommended-next { position: absolute; right: 0; top: 29%; display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; color: var(--ink); background: rgba(5,9,12,.88); box-shadow: 0 6px 24px rgba(0,0,0,.35); }.recommended-next:hover { color: var(--brand-ink); background: var(--brand); }
+.sidebar-tour-card { display: block; overflow: hidden; margin-top: 1.7rem; border: 1px solid rgba(255,255,255,.07); border-radius: 16px; background: #0b1115; transition: transform .2s ease, box-shadow .2s ease; }.sidebar-tour-card:hover { transform: translateY(-3px); box-shadow: 0 15px 28px rgba(0,0,0,.24); }.sidebar-tour-card img { display: block; width: 100%; height: 102px; object-fit: cover; object-position: center; }.sidebar-tour-card div { padding: 1rem; }.sidebar-tour-card h2 { font: 700 1.08rem var(--font-display); }.sidebar-tour-card p { margin-top: .38rem; font-size: .78rem; line-height: 1.55; color: var(--muted); }.sidebar-tour-card span { display: flex; align-items: center; justify-content: space-between; margin-top: .9rem; padding: .68rem .8rem; border-radius: 9px; color: var(--brand-ink); background: var(--brand); font-size: .78rem; font-weight: 800; }.sidebar-tour-card span b { font-size: 1.15rem; line-height: .6; }
 @keyframes home-copy-in { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
 @media (max-width: 1279px) { .home-club-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media (max-width: 640px) { .home-club-grid { grid-template-columns: 1fr; } .home-section-title { font-size: 1.65rem; } }
+@media (max-width: 640px) { .home-club-grid { grid-template-columns: 1fr; } .home-section-title { font-size: 1.65rem; } .recommended-rail-card { min-width: 78%; flex-basis: 78%; } }
 .presence-dot {
   width: 9px;
   height: 9px;
