@@ -245,6 +245,13 @@ io.on("connection", (socket) => {
       member = { handle: "g_" + socket.id.slice(0, 8), name: String(guestName).slice(0, 30) || "Guest", guest: true };
     }
     if (!partyId || !member) return;
+    // Guests may enter a room created by a signed-in host, but must never be
+    // able to mint a new room (and therefore become its accidental admin).
+    const restored = !parties.has(partyId) ? await restorePartyState(partyId) : null;
+    if (member.guest && !parties.has(partyId) && !restored) {
+      socket.emit("party:join-denied", { partyId, reason: "This public party is no longer active." });
+      return;
+    }
     // Enforce the 30-viewer cap (rejoins under an existing handle are fine).
     const existing = parties.get(partyId);
     if (existing && !existing.members.has(socket.id)) {
@@ -256,7 +263,7 @@ io.on("connection", (socket) => {
     }
     socket.join(partyId);
     if (!parties.has(partyId)) {
-      const saved = await restorePartyState(partyId);
+      const saved = restored || await restorePartyState(partyId);
       parties.set(partyId, {
         anchor: saved?.anchor || 0,
         isPlaying: saved?.isPlaying ?? true,
@@ -333,7 +340,9 @@ io.on("connection", (socket) => {
   // holds their party membership.
   const hostActor = (party) => {
     if (!party) return null;
-    const handle = socket.data.user?.handle || party.members.get(socket.id)?.handle || presence.get(socket.id)?.handle;
+    const member = party.members.get(socket.id);
+    if (member?.guest) return null;
+    const handle = socket.data.user?.handle || member?.handle || presence.get(socket.id)?.handle;
     if (!handle || handle !== party.hostHandle) return null;
     return { handle, name: socket.data.user?.name || party.members.get(socket.id)?.name || handle };
   };

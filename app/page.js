@@ -72,7 +72,7 @@ export default async function HomePage({ searchParams }) {
       <section id="recommended">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div><h2 className="mb-0 home-section-title">Recommended for you</h2>{categoryFallback && <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>No fresh {categoryByKey(activeCat)?.label} picks right now — showing popular videos instead.</p>}</div>
-          <div className="flex flex-wrap gap-2">
+          <div className="hidden flex-wrap gap-2 lg:flex">
             <Link href="/#recommended" className="chip" data-active={activeCat === "" ? "true" : "false"}>All</Link>
             {CATEGORIES.map((c) => <Link key={c.key} href={`/?cat=${c.key}#recommended`} className="chip" data-active={activeCat === c.key ? "true" : "false"}>{c.icon} {c.label}</Link>)}
           </div>

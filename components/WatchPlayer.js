@@ -123,6 +123,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
   const inviteAcceptedFired = useRef(false);
 
   const [me, setMe] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const meRef = useRef(null);
   const watchedRef = useRef(0); // seconds of real playback not yet reported
   const [isEmbed, setIsEmbed] = useState(false);
@@ -177,7 +178,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
   useEffect(() => { queueRef.current = queue; }, [queue]);
   useEffect(() => { socketRef.current = socket; }, [socket]);
 
-  useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((d) => setMe(d?.user || null)).catch(() => setMe(null)).finally(() => setAuthChecked(true)); }, []);
   const videoOpenedFired = useRef(false);
   useEffect(() => {
     if (videoOpenedFired.current) return;
@@ -463,9 +464,11 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
     const onQueue = ({ queue: q }) => setQueue(Array.isArray(q) ? q : []);
     const onSuggestions = ({ suggestions: s }) => setSuggestions(Array.isArray(s) ? s : []);
     const onFull = ({ cap: partyCap }) => { setConnected(false); setCopyNote(`This party is full (${partyCap || 30} people). Try again when someone leaves.`); };
+    const onJoinDenied = ({ reason }) => { setConnected(false); setCopyNote(reason || "This party is no longer available."); setPartyOpen(false); endPartySession(); };
     socket.on("party:sync", onSync);
     socket.on("party:suggestions", onSuggestions);
     socket.on("party:full", onFull);
+    socket.on("party:join-denied", onJoinDenied);
     socket.on("party:members", onMembers);
     socket.on("party:roster", onRoster);
     socket.on("party:kicked", onKicked);
@@ -480,7 +483,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
       visibility: isPublicRef.current ? "public" : "private",
       video: { slug: video.slug, title: video.title, thumbnail: video.thumbnail, youtubeId: video.youtubeId },
     });
-    return () => { socket.emit("party:leave", partyId); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("party:roster", onRoster); socket.off("party:kicked", onKicked); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); socket.off("party:video", onVideo); socket.off("party:queue", onQueue); socket.off("party:suggestions", onSuggestions); socket.off("party:full", onFull); };
+    return () => { socket.emit("party:leave", partyId); socket.off("party:sync", onSync); socket.off("party:members", onMembers); socket.off("party:roster", onRoster); socket.off("party:kicked", onKicked); socket.off("chat:message", onChat); socket.off("reaction:new", onReaction); socket.off("party:video", onVideo); socket.off("party:queue", onQueue); socket.off("party:suggestions", onSuggestions); socket.off("party:full", onFull); socket.off("party:join-denied", onJoinDenied); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, partyId, me, partyOpen, guestName]);
 
@@ -620,9 +623,23 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
 
   const pct = dur ? Math.min(100, (t / dur) * 100) : 0;
   const channelHref = video.channelId ? `/channel/${video.channelId}` : "#";
+  const guestJoinRequired = Boolean(sharedParty && authChecked && !me?.handle && !guestName);
+  const joinAsGuest = () => {
+    const name = guestDraft.trim().slice(0, 30);
+    if (name) setGuestName(name);
+  };
 
   return (
       <WebcamStageProvider socket={socket} partyId={partyId} connected={connected} isEmbed={isEmbed}>
+      {guestJoinRequired && <div className="fixed inset-0 z-[80] grid place-items-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="guest-join-title">
+        <div className="w-full max-w-md rounded-2xl p-5 shadow-2xl" style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}>
+          <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: "var(--brand)" }}>Public watch party</span>
+          <h2 id="guest-join-title" className="mt-2 font-display text-2xl font-bold">Join with a nickname</h2>
+          <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>No account needed. You can watch and chat, but only the signed-in host can manage this party.</p>
+          <div className="mt-5 flex gap-2"><input value={guestDraft} onChange={(e) => setGuestDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && joinAsGuest()} maxLength={30} placeholder="Your name" className="field" autoFocus /><button onClick={joinAsGuest} disabled={!guestDraft.trim()} className="btn-brand rounded-xl px-4 text-sm disabled:opacity-50">Join</button></div>
+          <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>Want a profile, friends, and saved history? <Link href="/login" style={{ color: "var(--brand)" }}>Sign in</Link>.</p>
+        </div>
+      </div>}
       <div className={`grid gap-6 ${partyOpen && !theater ? (partyPanelOpen ? "lg:grid-cols-[minmax(0,1fr)_360px]" : "lg:grid-cols-[minmax(0,1fr)_52px]") : ""}`}>
         <div>
           <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>

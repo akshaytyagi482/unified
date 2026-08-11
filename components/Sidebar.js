@@ -61,11 +61,6 @@ export default function Sidebar() {
         })}
       </nav>
 
-      <Link href="/welcome" className="sidebar-tour-card">
-        <img src="/home/hero-watch-together.png" alt="Friends watching together" />
-        <div><h2>New to YouToo?</h2><p>Take a quick tour and learn how everything works.</p><span>Take the tour <b aria-hidden>→</b></span></div>
-      </Link>
-
       {me?.handle && playlists.length > 0 && (
         <div className="mt-6">
           <Link href={`/u/${me.handle}`} className="px-3 font-mono text-[11px] uppercase tracking-wide" style={{ color: "var(--muted)" }}>Playlists ›</Link>
