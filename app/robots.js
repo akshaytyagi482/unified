@@ -20,6 +20,7 @@ export default function robots() {
           "/history",
           "/liked",
           "/subscriptions",
+          "/search",
         ],
       },
     ],
