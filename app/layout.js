@@ -137,6 +137,7 @@ export default function RootLayout({ children }) {
                     <a href="/privacy" style={{ color: "var(--muted)" }}>Privacy</a>
                     <a href="/welcome" style={{ color: "var(--muted)" }}>About YouToo</a>
                     <a href="/feedback" style={{ color: "var(--muted)" }}>Feedback</a>
+                    <a href="/extensions" style={{ color: "var(--muted)" }}>Edge extensions</a>
                     <a href="https://discord.gg/6G7anVXcm" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1" style={{ color: "var(--muted)" }}><MessageCircle size={11} aria-hidden /> Discord</a>
                     <a href="https://paypal.me/youtootech" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1" style={{ color: "var(--muted)" }}><Heart size={11} aria-hidden /> Support us</a>
                     <span className="opacity-70">Videos are embedded from their original platforms.</span>
