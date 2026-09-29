@@ -1,10 +1,6 @@
-import { getVideos } from "@/lib/data";
-
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
-export default async function sitemap() {
-  const videos = await getVideos();
-
+export default function sitemap() {
   // Public, indexable routes only — private/user-specific pages (/messages,
   // /friends, /customize, /moderation) are deliberately absent and disallowed
   // in robots so the signals agree.

@@ -12,19 +12,47 @@ export const metadata = {
     url: "/extensions",
     type: "website",
   },
+  twitter: {
+    card: "summary_large_image",
+    title: "Useful Microsoft Edge Extensions by mojomo",
+    description: "Browser tools for website link audits, focused work, screen time management and smooth screen recordings.",
+  },
 };
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 const jsonLd = {
   "@context": "https://schema.org",
-  "@graph": extensions.filter((product) => product.privacyVerified).map((product) => ({
-    "@type": "SoftwareApplication",
-    name: product.name,
-    applicationCategory: "BrowserApplication",
-    operatingSystem: "Microsoft Edge",
-    description: product.description,
-    url: product.href,
-    author: { "@type": "Organization", name: "mojomo" },
-  })),
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": `${SITE_URL}/extensions#webpage`,
+      url: `${SITE_URL}/extensions`,
+      name: "Microsoft Edge Extensions by mojomo",
+      description: metadata.description,
+      mainEntity: { "@id": `${SITE_URL}/extensions#extension-list` },
+    },
+    {
+      "@type": "ItemList",
+      "@id": `${SITE_URL}/extensions#extension-list`,
+      name: "mojomo Microsoft Edge extensions",
+      numberOfItems: extensions.length,
+      itemListElement: extensions.map((product, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        item: {
+          "@type": "SoftwareApplication",
+          name: product.name,
+          applicationCategory: "BrowserApplication",
+          operatingSystem: "Microsoft Edge",
+          description: product.description,
+          url: `${SITE_URL}/extensions/${product.slug}`,
+          sameAs: product.href,
+          author: { "@type": "Organization", name: "mojomo" },
+        },
+      })),
+    },
+  ],
 };
 
 function ArrowIcon() {
@@ -64,8 +92,8 @@ export default function ExtensionsPage() {
         <div className="extensions-hero-content">
           <Link href="/" className="extensions-brand"><span className="extensions-brand-mark">Y</span> YouToo <span className="extensions-brand-divider">/</span> <span>MOJOMO TOOLS</span></Link>
           <p className="extensions-eyebrow"><span /> SMALL TOOLS. MORE INTENTIONAL BROWSING.</p>
-          <h1>Make your browser<br /><em>work for you.</em></h1>
-          <p className="extensions-hero-copy">Four Microsoft Edge extensions for a tidier web, deeper focus and clearer screen recordings. Made by mojomo, ready for your everyday browser.</p>
+          <h1>Microsoft Edge tools<br />that <em>work for you.</em></h1>
+          <p className="extensions-hero-copy">Four Microsoft Edge extensions for checking links, protecting focus, recording clear walkthroughs and managing screen time. Made by mojomo.</p>
           <a className="extensions-hero-cta" href="#the-extensions">Explore the extensions <span aria-hidden="true">↓</span></a>
           <div className="extensions-hero-stats"><span><b>04</b> Edge add-ons</span><i /><span>Published by <b>mojomo</b></span></div>
         </div>

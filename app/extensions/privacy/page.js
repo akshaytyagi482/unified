@@ -28,6 +28,17 @@ export const metadata = {
   title: "Extension Privacy & Data Use",
   description: "Privacy information for mojomo’s Microsoft Edge extensions, based on their current Microsoft Edge Add-ons disclosures.",
   alternates: { canonical: "/extensions/privacy" },
+  openGraph: {
+    title: "Privacy & Data Use for mojomo Edge Extensions",
+    description: "Review Microsoft Edge Add-ons privacy disclosures for Broken Link Checker, Focus Zen, Tab Screen Recorder and Stilltime.",
+    url: "/extensions/privacy",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Privacy & Data Use for mojomo Edge Extensions",
+    description: "Review the current Edge Add-ons privacy disclosures for all four mojomo extensions.",
+  },
 };
 
 export default function ExtensionPrivacyPage() {
@@ -37,7 +48,7 @@ export default function ExtensionPrivacyPage() {
       <p className="extension-section-kicker">MOJOMO TOOLS · PRIVACY</p>
       <h1>Privacy & data use</h1>
       <p className="extension-privacy-lead">This page summarizes the privacy disclosures visible on each extension’s Microsoft Edge Add-ons listing. Microsoft’s listing is the source of truth for its current declaration, requested permissions and changes over time.</p>
-      <div className="extension-privacy-callout"><strong>What “no personal data collected” means here</strong><p>For the three listings we could review, Microsoft displays a “No personal data collected” disclosure. That is the developer’s store declaration. It does not mean websites visited or checked by a browser extension cannot independently receive or log ordinary network requests.</p></div>
+      <div className="extension-privacy-callout"><strong>What “no personal data collected” means here</strong><p>Microsoft currently displays a “No personal data collected” disclosure on each of the four listings. That is the developer’s store declaration. It does not mean websites visited or checked by a browser extension cannot independently receive or log ordinary network requests.</p></div>
       <div className="extension-privacy-list">
         {listings.map((item, index) => <article key={item.name}><span>0{index + 1}</span><div><h2>{item.name}</h2><p>{item.detail}</p><a href={item.href} target="_blank" rel="noopener noreferrer">Read the current Microsoft listing ↗</a></div></article>)}
       </div>

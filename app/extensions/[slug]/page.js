@@ -15,13 +15,18 @@ export async function generateMetadata({ params }) {
   if (!product) return {};
   return {
     title: `${product.name} for Microsoft Edge`,
-    description: product.description,
+    description: product.metaDescription,
     alternates: { canonical: `/extensions/${product.slug}` },
     openGraph: {
       title: `${product.name} for Microsoft Edge | YouToo`,
-      description: product.description,
+      description: product.metaDescription,
       url: `/extensions/${product.slug}`,
       type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} for Microsoft Edge`,
+      description: product.metaDescription,
     },
   };
 }
@@ -40,11 +45,13 @@ function productJsonLd(product) {
   if (product.privacyVerified) {
     graph.push({
       "@type": "SoftwareApplication",
+      "@id": `${SITE_URL}/extensions/${product.slug}#software`,
       name: product.name,
       applicationCategory: "BrowserApplication",
       operatingSystem: "Microsoft Edge",
       description: product.description,
-      url: product.href,
+      url: `${SITE_URL}/extensions/${product.slug}`,
+      sameAs: product.href,
       author: { "@type": "Organization", name: "mojomo" },
     });
   }
