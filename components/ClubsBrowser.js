@@ -254,7 +254,7 @@ export default function ClubsBrowser({ clubs: initial }) {
           <button key={c.slug} onClick={() => openClub(c.slug)} className="group text-left">
             <div className="overflow-hidden rounded-2xl" style={{ border: "1px solid var(--line)" }}>
               <div className="relative h-32"><img src={c.banner} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /><span className="absolute left-3 top-3 h-3 w-3 rounded-full" style={{ background: c.accent }} /></div>
-              <div className="p-4"><h3 className="font-display font-bold">{c.name}</h3><p className="mt-1 line-clamp-2 text-xs" style={{ color: "var(--muted)" }}>{c.description}</p><div className="mt-2 font-mono text-[11px]" style={{ color: "var(--brand)" }}>{(c.memberCount || 0).toLocaleString()} members</div></div>
+              <div className="p-4"><h2 className="font-display font-bold">{c.name}</h2><p className="mt-1 line-clamp-2 text-xs" style={{ color: "var(--muted)" }}>{c.description}</p><div className="mt-2 font-mono text-[11px]" style={{ color: "var(--brand)" }}>{(c.memberCount || 0).toLocaleString()} members</div></div>
             </div>
           </button>
         ))}

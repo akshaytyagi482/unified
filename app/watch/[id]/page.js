@@ -3,24 +3,29 @@ import WatchPlayer from "@/components/WatchPlayer";
 import VideoCard from "@/components/VideoCard";
 import Comments from "@/components/Comments";
 import { bumpViews, getVideoBySlug, getVideos } from "@/lib/data";
+import { SITE_URL, hasSearchUsefulDescription, toMetaDescription, toMetaTitle } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 // Per-video SEO. Title/description/OG image all derive from the record.
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const video = await getVideoBySlug(id);
   if (!video) return { title: "Video not found" };
+  const title = toMetaTitle(video.title, 48);
+  const description = toMetaDescription(
+    video.description,
+    `Watch ${video.title} on YouToo and explore more videos with friends.`
+  );
   return {
-    title: video.title,
-    description: video.description || `Watch ${video.title} on YouToo.`,
+    title,
+    description,
     alternates: { canonical: `/watch/${video.slug}` },
+    robots: { index: hasSearchUsefulDescription(video.description), follow: true },
     openGraph: {
       type: "video.other",
-      title: video.title,
-      description: video.description,
+      title,
+      description,
       url: `${SITE_URL}/watch/${video.slug}`,
       images: [{ url: video.thumbnail, width: 1200, height: 630 }],
     },

@@ -5,9 +5,9 @@ import WelcomeMode from "@/components/WelcomeMode";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: { absolute: "How to Watch YouTube Together with Friends (Step by Step) | YouToo" },
+  title: { absolute: "Watch YouTube Together With Friends | YouToo" },
   description:
-    "The simplest way to watch YouTube with friends in sync: pick a video, start a room, share one link. No app to install, no account needed to join. Works on phone and desktop.",
+    "Learn how to watch YouTube with friends in sync. Start a room, share one link, and join from phone or desktop—no app or account needed.",
   keywords: [
     "how to watch youtube with friends",
     "watch youtube together",

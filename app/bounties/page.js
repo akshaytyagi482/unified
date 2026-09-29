@@ -6,6 +6,7 @@ export const metadata = {
   title: "Bounty Board",
   description: "Fans submit and upvote video ideas for their favorite creators — a direct request-to-production loop.",
   alternates: { canonical: "/bounties" },
+  robots: { index: false, follow: true },
 };
 
 export default async function BountiesPage() {

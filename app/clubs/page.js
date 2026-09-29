@@ -6,6 +6,7 @@ export const metadata = {
   title: "Channel Clubs",
   description: "Public community spaces for the creators you love — fan art, discussion and hanging out.",
   alternates: { canonical: "/clubs" },
+  robots: { index: false, follow: true },
 };
 
 export default async function ClubsPage() {

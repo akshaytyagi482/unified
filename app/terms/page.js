@@ -1,4 +1,8 @@
-export const metadata = { title: "Terms of Service", description: "The terms for using YouToo." };
+export const metadata = {
+  title: "Terms of Service",
+  description: "Read the terms for creating an account, posting content and using YouToo’s beta watch-party and community features.",
+  alternates: { canonical: "/terms" },
+};
 
 const P = ({ children }) => <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--muted)" }}>{children}</p>;
 const H = ({ children }) => <h2 className="mt-7 font-display text-lg font-bold">{children}</h2>;

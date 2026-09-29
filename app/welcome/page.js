@@ -4,8 +4,8 @@ import WelcomeMode from "@/components/WelcomeMode";
 import TourLink from "@/components/TourLink";
 
 export const metadata = {
-  title: { absolute: "Watch YouTube Together with Friends (Free, No Signup) | YouToo" },
-  description: "Watch YouTube videos together in perfect sync. Create a free watch party, invite friends with one link, chat while you watch, and start in seconds — no app to install, no account needed to begin.",
+  title: { absolute: "Watch YouTube Together Free | YouToo" },
+  description: "Create a free YouTube watch party, invite friends with one link, and chat in sync. Join from phone or desktop—no app or account needed.",
   keywords: [
     "watch YouTube together",
     "watch YouTube videos together",

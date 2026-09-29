@@ -3,6 +3,7 @@ import { getYouTubeChannel, getYouTubeVideos } from "@/lib/youtubeApi";
 import ChannelSubscribeButton from "@/components/ChannelSubscribeButton";
 import ChannelVideos from "@/components/ChannelVideos";
 import ChannelViewTracker from "@/components/ChannelViewTracker";
+import { SITE_URL, hasSearchUsefulDescription, toMetaDescription, toMetaTitle } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,20 +13,22 @@ function fmt(n) {
   return String(n || 0);
 }
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const channel = await getYouTubeChannel(id);
   if (!channel) return { title: "Channel not found" };
-  const description = (channel.description || `Watch ${channel.title} videos and subscribe on YouToo.`).slice(0, 160);
+  const description = toMetaDescription(
+    channel.description,
+    `Watch videos from ${channel.title} on YouToo and explore the channel’s latest uploads.`
+  );
   return {
-    title: `${channel.title} — videos & subscribe | YouToo`,
+    title: toMetaTitle(`${channel.title} videos`, 48),
     description,
     alternates: { canonical: `/channel/${id}` },
+    robots: { index: hasSearchUsefulDescription(channel.description), follow: true },
     openGraph: {
       type: "profile",
-      title: channel.title,
+      title: toMetaTitle(channel.title, 58),
       description,
       url: `${SITE_URL}/channel/${id}`,
       ...(channel.channelAvatar ? { images: [{ url: channel.channelAvatar }] } : {}),

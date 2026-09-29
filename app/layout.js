@@ -11,6 +11,7 @@ import FriendsRail from "@/components/FriendsRail";
 import MobileNav from "@/components/MobileNav";
 import PresenceAnnouncer from "@/components/PresenceAnnouncer";
 import PartyDock from "@/components/PartyDock";
+import { SITE_URL } from "@/lib/seo";
 
 // Self-hosted via next/font — no layout shift, no render-blocking CDN request.
 const display = Bricolage_Grotesque({
@@ -32,9 +33,6 @@ const mono = Space_Mono({
   display: "swap",
 });
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-
 export const metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
@@ -42,7 +40,7 @@ export const metadata = {
     template: "%s · YouToo",
   },
   description:
-    "YouToo is a social, friendship-first video platform: real-time presence, watch parties for up to 30, channel clubs, bounty boards and timestamp reactions. Watching, together.",
+    "Watch YouTube together with friends in synced rooms. YouToo adds live chat, timestamp reactions, channel clubs and a social layer to video.",
   keywords: [
     "YouToo", "watch party", "social video", "channel clubs",
     "bounty board", "timestamp reactions", "video streaming",

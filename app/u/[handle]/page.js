@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import ProfileView from "@/components/ProfileView";
 import { enrichAchievementStats, getUserByHandle, getAchievements, getVideos } from "@/lib/data";
 import { getPresence } from "@/lib/redis";
+import { SITE_URL, toMetaDescription, toMetaTitle } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -10,13 +11,11 @@ export async function generateMetadata({ params }) {
   const user = await getUserByHandle(handle);
   if (!user) return { title: "Profile not found" };
   return {
-    title: `${user.name} (@${user.handle})`,
-    description: user.bio || `${user.name}'s viewer profile on YouToo.`,
+    title: toMetaTitle(`${user.name} (@${user.handle})`, 58),
+    description: toMetaDescription(user.bio, `${user.name}’s public viewer profile on YouToo.`),
     alternates: { canonical: `/u/${user.handle}` },
   };
 }
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export default async function ProfilePage({ params }) {
   const { handle } = await params;

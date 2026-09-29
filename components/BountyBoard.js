@@ -97,7 +97,7 @@ export default function BountyBoard({ bounties }) {
               </button>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-semibold">{b.title}</h3>
+                  <h2 className="font-semibold">{b.title}</h2>
                   <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ background: "var(--panel-3)", color: STATUS_COLOR[b.status] }}>{STATUS_LABEL[b.status]}</span>
                 </div>
                 {b.detail && <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>{b.detail}</p>}

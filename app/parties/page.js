@@ -7,6 +7,7 @@ export const metadata = {
   title: "Watch parties",
   description: "Public watch parties happening right now on YouToo — jump in and watch together.",
   alternates: { canonical: "/parties" },
+  robots: { index: false, follow: true },
 };
 
 export default async function PartiesPage() {

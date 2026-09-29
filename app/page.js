@@ -54,9 +54,9 @@ export default async function HomePage({ searchParams }) {
         <span className="font-mono text-[11px] uppercase tracking-widest" style={{ color: "var(--brand)" }}>
           👋 New to YouToo?
         </span>
-        <h1 className="font-display text-base font-bold">
+        <p className="font-display text-base font-bold">
           Learn how watch parties, clubs, and friends work in under a minute.
-        </h1>
+        </p>
         <p className="hidden" style={{ color: "var(--muted)" }}>
           Presence, watch parties, channel clubs, bounty boards and timestamp reactions —
           a friendship-first layer over the whole library.

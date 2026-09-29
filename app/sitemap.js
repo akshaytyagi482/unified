@@ -1,4 +1,4 @@
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+import { SITE_URL } from "@/lib/seo";
 
 export default function sitemap() {
   // Public, indexable routes only — private/user-specific pages (/messages,
@@ -17,7 +17,6 @@ export default function sitemap() {
     { path: "/extensions/tab-screen-recorder", priority: 0.7, changeFrequency: "monthly" },
     { path: "/extensions/stilltime-screen-time-focus", priority: 0.7, changeFrequency: "monthly" },
     { path: "/extensions/privacy", priority: 0.3, changeFrequency: "yearly" },
-    { path: "/feedback", priority: 0.3, changeFrequency: "yearly" },
     { path: "/terms", priority: 0.2, changeFrequency: "yearly" },
     { path: "/privacy", priority: 0.2, changeFrequency: "yearly" },
   ].map(({ path, priority, changeFrequency }) => ({

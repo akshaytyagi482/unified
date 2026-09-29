@@ -1,9 +1,11 @@
 import Link from "next/link";
 import "./extensions.css";
 import { extensions } from "@/lib/extensions";
+import { SITE_URL } from "@/lib/seo";
+import ExtensionStoreLink from "@/components/ExtensionStoreLink";
 
 export const metadata = {
-  title: "Microsoft Edge Extensions for Focus, Screen Time & Productivity",
+  title: { absolute: "Microsoft Edge Extensions for Focus & Productivity" },
   description: "Explore four Microsoft Edge add-ons by mojomo: check broken links, protect your focus, record smooth tutorials, and manage screen time with Stilltime.",
   alternates: { canonical: "/extensions" },
   openGraph: {
@@ -18,8 +20,6 @@ export const metadata = {
     description: "Browser tools for website link audits, focused work, screen time management and smooth screen recordings.",
   },
 };
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -74,7 +74,7 @@ function ExtensionCard({ product }) {
       </ul>
       <div className="extension-privacy-note"><span>PRIVACY</span><p>{product.privacy}</p></div>
       <div className="extension-card-actions">
-        <a className="extension-store-button" href={product.href} target="_blank" rel="noopener noreferrer">View in Microsoft Edge Add-ons <ArrowIcon /></a>
+        <ExtensionStoreLink className="extension-store-button" href={product.href} extension={product.slug} placement="extension_hub">View in Microsoft Edge Add-ons <ArrowIcon /></ExtensionStoreLink>
         <Link className="extension-privacy-link" href={`/extensions/${product.slug}`}>Extension details →</Link>
         <Link className="extension-privacy-link" href="/extensions/privacy">Privacy details</Link>
       </div>
@@ -116,7 +116,7 @@ export default function ExtensionsPage() {
 
       <section className="extensions-bottom-cta">
         <div><p className="extension-section-kicker">MADE FOR YOUR WORKFLOW</p><h2>Your next useful browser habit<br />is one install away.</h2></div>
-        <a href={extensions[0].href} target="_blank" rel="noopener noreferrer">Start with Broken Link Checker <ArrowIcon /></a>
+        <ExtensionStoreLink href={extensions[0].href} extension={extensions[0].slug} placement="hub_bottom_cta">Start with Broken Link Checker <ArrowIcon /></ExtensionStoreLink>
       </section>
       <footer className="extensions-footer"><span>MOJOMO TOOLS · FOR MICROSOFT EDGE</span><Link href="/extensions/privacy">Privacy & data use</Link><a href="https://microsoftedge.microsoft.com/addons/search/mojomo" target="_blank" rel="noopener noreferrer">More from mojomo on Edge Add-ons <ArrowIcon /></a></footer>
     </div>

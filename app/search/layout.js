@@ -3,7 +3,7 @@ export const metadata = {
   title: "Search",
   description: "Search videos, channels, clubs and people on YouToo.",
   alternates: { canonical: "/search" },
-  robots: { index: false, follow: false },
+  robots: { index: false, follow: true },
 };
 
 export default function SearchLayout({ children }) {

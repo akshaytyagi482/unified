@@ -8,6 +8,7 @@ export const metadata = {
   title: "Achievements",
   description: "Your viewer and creator milestones on YouToo — watch hours, watch parties, friends made, subscriber goals and more.",
   alternates: { canonical: "/achievements" },
+  robots: { index: false, follow: true },
 };
 
 function Card({ a, p }) {

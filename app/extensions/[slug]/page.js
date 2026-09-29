@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import "../extensions.css";
 import { extensions, extensionBySlug } from "@/lib/extensions";
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+import { SITE_URL } from "@/lib/seo";
+import ExtensionStoreLink from "@/components/ExtensionStoreLink";
 
 export function generateStaticParams() {
   return extensions.map(({ slug }) => ({ slug }));
@@ -13,19 +13,20 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const product = extensionBySlug[slug];
   if (!product) return {};
+  const title = product.metaTitle || `${product.name} for Microsoft Edge`;
   return {
-    title: `${product.name} for Microsoft Edge`,
+    title,
     description: product.metaDescription,
     alternates: { canonical: `/extensions/${product.slug}` },
     openGraph: {
-      title: `${product.name} for Microsoft Edge | YouToo`,
+      title: `${title} | YouToo`,
       description: product.metaDescription,
       url: `/extensions/${product.slug}`,
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
-      title: `${product.name} for Microsoft Edge`,
+      title,
       description: product.metaDescription,
     },
   };
@@ -86,7 +87,7 @@ export default async function ExtensionDetailPage({ params }) {
           <p className="extension-detail-tagline">{product.tagline}</p>
           <p className="extension-detail-description">{product.description}</p>
           <div className="extension-detail-actions">
-            <a className="extension-detail-store" href={product.href} target="_blank" rel="noopener noreferrer">{product.privacyVerified ? "Get it from Microsoft Edge Add-ons" : "Open Microsoft Edge Add-ons listing"}<ArrowIcon /></a>
+            <ExtensionStoreLink className="extension-detail-store" href={product.href} extension={product.slug} placement="extension_detail">{product.privacyVerified ? "Get it from Microsoft Edge Add-ons" : "Open Microsoft Edge Add-ons listing"}<ArrowIcon /></ExtensionStoreLink>
             <Link className="extension-detail-back" href="/extensions">Explore all extensions</Link>
           </div>
         </div>
