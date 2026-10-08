@@ -75,6 +75,7 @@ function ExtensionCard({ product }) {
       <div className="extension-privacy-note"><span>PRIVACY</span><p>{product.privacy}</p></div>
       <div className="extension-card-actions">
         <ExtensionStoreLink className="extension-store-button" href={product.href} extension={product.slug} placement="extension_hub">View in Microsoft Edge Add-ons <ArrowIcon /></ExtensionStoreLink>
+        {product.chromeHref && <ExtensionStoreLink className="extension-store-button extension-chrome-store-button" href={product.chromeHref} extension={product.slug} placement="extension_hub_chrome">Add to Chrome <ArrowIcon /></ExtensionStoreLink>}
         <Link className="extension-privacy-link" href={`/extensions/${product.slug}`}>Extension details →</Link>
         <Link className="extension-privacy-link" href="/extensions/privacy">Privacy details</Link>
       </div>

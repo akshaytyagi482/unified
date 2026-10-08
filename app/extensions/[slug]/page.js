@@ -88,6 +88,7 @@ export default async function ExtensionDetailPage({ params }) {
           <p className="extension-detail-description">{product.description}</p>
           <div className="extension-detail-actions">
             <ExtensionStoreLink className="extension-detail-store" href={product.href} extension={product.slug} placement="extension_detail">{product.privacyVerified ? "Get it from Microsoft Edge Add-ons" : "Open Microsoft Edge Add-ons listing"}<ArrowIcon /></ExtensionStoreLink>
+            {product.chromeHref && <ExtensionStoreLink className="extension-detail-chrome-store" href={product.chromeHref} extension={product.slug} placement="extension_detail_chrome">Add to Chrome <ArrowIcon /></ExtensionStoreLink>}
             <Link className="extension-detail-back" href="/extensions">Explore all extensions</Link>
           </div>
         </div>
