@@ -95,7 +95,7 @@ export default function Nav() {
         <Logo />
 
         <div className="mx-auto hidden w-full max-w-xl items-center gap-2 lg:flex">
-          <div className="flex w-full items-center gap-2 rounded-xl px-4 py-2" style={{ background: "#0b1115", border: "1px solid rgba(255,255,255,.12)" }}>
+          <div className="flex w-full items-center gap-2 rounded-xl px-4 py-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
             <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runSearch()} className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="Search videos, clubs, people…" aria-label="Search" />
           </div>
@@ -154,10 +154,11 @@ export default function Nav() {
                   aria-label="Your account"
                   aria-expanded={profileOpen}
                   title={me.name || me.handle}
-                  className={`grid h-9 w-9 place-items-center rounded-full text-sm font-bold ${profileOpen ? "nav-active" : ""}`}
+                  className={`relative grid h-10 w-10 place-items-center overflow-hidden rounded-full text-sm font-bold ${profileOpen ? "nav-active" : ""}`}
                   style={{ background: "var(--panel-2)", color: "var(--brand)", border: "2px solid var(--brand)" }}
                 >
-                  {initial}
+                  <span aria-hidden="true">{initial}</span>
+                  {me.avatar && <img src={me.avatar} alt="" aria-hidden="true" onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full rounded-full object-cover" />}
                 </button>
                 {profileOpen && (
                   <div className="nav-profile-menu">

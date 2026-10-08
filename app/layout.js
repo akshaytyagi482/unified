@@ -1,5 +1,5 @@
 import "./globals.css";
-import { Bricolage_Grotesque, Inter, Space_Mono } from "next/font/google";
+import { Space_Grotesk, DM_Sans, Space_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import Script from "next/script";
@@ -14,13 +14,13 @@ import PartyDock from "@/components/PartyDock";
 import { SITE_URL } from "@/lib/seo";
 
 // Self-hosted via next/font — no layout shift, no render-blocking CDN request.
-const display = Bricolage_Grotesque({
+const display = Space_Grotesk({
   subsets: ["latin"],
-  weight: ["500", "700", "800"],
+  weight: ["500", "600", "700"],
   variable: "--font-display",
   display: "swap",
 });
-const ui = Inter({
+const ui = DM_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-ui",
@@ -71,7 +71,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#071310",
+  themeColor: "#100e1b",
   width: "device-width",
   initialScale: 1,
 };
