@@ -11,7 +11,7 @@ const items = [
   { href: "/parties", label: "Watch Parties", icon: "M4 5h16v14H4zM10 9l5 3-5 3z" },
   { href: "/subscriptions", label: "Subscriptions", icon: "M4 6h16M4 10h16M9 14l6 4-6 4z" },
   { href: "/history", label: "History", icon: "M12 8v4l3 3M21 12a9 9 0 1 1-9-9c3.6 0 6.7 2.1 8.1 5.1" },
-  { href: "/clubs", label: "Channel Clubs", icon: "M17 21v-2a4 4 0 0 0-3-3.87M9 21v-2a4 4 0 0 1 3-3.87M12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" },
+  { href: "/communities", label: "Communities", icon: "M17 21v-2a4 4 0 0 0-3-3.87M9 21v-2a4 4 0 0 1 3-3.87M12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" },
   { href: "/bounties", label: "Bounty Board", icon: "M12 2 4 6v6c0 5 8 8 8 8s8-3 8-8V6z" },
   { href: "/messages", label: "Messages", icon: "M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" },
   { href: "/studio", label: "Creator Studio", icon: "M3 3h18v14H3zM8 21h8M12 17v4" },

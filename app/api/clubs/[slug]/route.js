@@ -81,9 +81,10 @@ export async function POST(request, { params }) {
   }
 
   if (action === "thread") {
+    const title = String(b.title || "").slice(0, 180).trim();
     const body = String(b.body || "").slice(0, 1000).trim();
-    if (!body) return NextResponse.json({ ok: false, error: "Write something first." }, { status: 400 });
-    const thread = { _id: rid("th_"), author: session.name || handle, authorHandle: handle, authorAvatar: "", body, likes: 0, likedBy: [], replies: [], createdAt: new Date() };
+    if (!title && !body) return NextResponse.json({ ok: false, error: "Add a title or some text first." }, { status: 400 });
+    const thread = { _id: rid("th_"), author: session.name || handle, authorHandle: handle, authorAvatar: "", title, body, likes: 0, likedBy: [], upvotedBy: [], downvotedBy: [], replies: [], createdAt: new Date() };
     if (conn) await Club.updateOne({ slug }, { $push: { threads: { $each: [thread], $position: 0 } } });
     else clubState(slug).threads.unshift(thread);
     return NextResponse.json({ ok: true, thread });
@@ -121,6 +122,27 @@ export async function POST(request, { params }) {
     });
   }
 
+  if (action === "votethread") {
+    const value = Number(b.value);
+    if (![1, -1, 0].includes(value)) return NextResponse.json({ ok: false, error: "Invalid vote." }, { status: 400 });
+    return withClub((c) => {
+      const th = (c.threads || []).find((x) => idEq(x._id, b.id));
+      if (!th) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+      th.upvotedBy = th.upvotedBy || [];
+      th.downvotedBy = th.downvotedBy || [];
+      const hadUp = th.upvotedBy.includes(handle);
+      const hadDown = th.downvotedBy.includes(handle);
+      const next = value === 1 && hadUp ? 0 : value === -1 && hadDown ? 0 : value;
+      const previousVote = hadUp ? 1 : hadDown ? -1 : 0;
+      th.upvotedBy = th.upvotedBy.filter((h) => h !== handle);
+      th.downvotedBy = th.downvotedBy.filter((h) => h !== handle);
+      if (next === 1) th.upvotedBy.push(handle);
+      if (next === -1) th.downvotedBy.push(handle);
+      th.score = (Number.isFinite(th.score) ? th.score : (th.likes || 0)) + next - previousVote;
+      return NextResponse.json({ ok: true, score: th.score, vote: next });
+    });
+  }
+
   if (action === "reply") {
     const rb = String(b.body || "").slice(0, 500).trim();
     if (!rb) return NextResponse.json({ ok: false, error: "Empty." }, { status: 400 });
@@ -128,7 +150,7 @@ export async function POST(request, { params }) {
     return withClub((c) => {
       const th = (c.threads || []).find((x) => idEq(x._id, b.id));
       if (!th) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
-      if (th.authorHandle && th.authorHandle !== handle) createNotification({ toHandle: th.authorHandle, kind: "reply", text: `@${handle} replied to your post`, link: "/clubs" }).catch(() => {});
+      if (th.authorHandle && th.authorHandle !== handle) createNotification({ toHandle: th.authorHandle, kind: "reply", text: `@${handle} replied to your post`, link: `/communities/${slug}` }).catch(() => {});
       th.replies = [...(th.replies || []), reply];
       return NextResponse.json({ ok: true, reply });
     });

@@ -41,6 +41,7 @@ export default async function WatchPage({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
   const party = typeof sp?.party === "string" ? sp.party : "";
+  const startParty = sp?.startParty === "1";
   const embed = sp?.embed === "1";
   const startAt = Math.max(0, parseInt(sp?.t, 10) || 0);
   const tab = typeof sp?.tab === "string" && ["chat", "playlist", "people"].includes(sp.tab) ? sp.tab : "chat";
@@ -86,7 +87,7 @@ export default async function WatchPage({ params, searchParams }) {
     ],
   };
 
-  if (embed) return <WatchPlayer video={video} initialParty={party} startAt={startAt} tab={tab} />;
+  if (embed) return <WatchPlayer video={video} initialParty={party} startParty={startParty} startAt={startAt} tab={tab} />;
 
   return (
     <div className="space-y-8">
@@ -94,7 +95,7 @@ export default async function WatchPage({ params, searchParams }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <WatchPlayer video={video} initialParty={party} startAt={startAt} />
+      <WatchPlayer video={video} initialParty={party} startParty={startParty} startAt={startAt} />
 
       <Comments slug={video.slug} />
 

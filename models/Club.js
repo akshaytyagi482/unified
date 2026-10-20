@@ -12,8 +12,12 @@ const ThreadSchema = new mongoose.Schema(
     authorHandle: String, // who posted (for edit/delete permission)
     authorAvatar: String,
     body: String,
+    title: String,
     likes: { type: Number, default: 0 },
+    score: Number,
     likedBy: [String],
+    upvotedBy: [String],
+    downvotedBy: [String],
     replies: [ReplySchema],
     createdAt: { type: Date, default: Date.now },
   },

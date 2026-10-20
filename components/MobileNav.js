@@ -15,7 +15,7 @@ const items = [
 // Everything else lives in the More sheet — mobile gets the full site.
 const MORE = [
   { href: "/parties", label: "Watch Parties", icon: PartyPopper },
-  { href: "/clubs", label: "Channel Clubs", icon: Users },
+  { href: "/communities", label: "Communities", icon: Users },
   { href: "/bounties", label: "Bounty Board", icon: Target },
   { href: "/subscriptions", label: "Subscriptions", icon: Tv },
   { href: "/liked", label: "Liked Videos", icon: ThumbsUp },

@@ -117,12 +117,12 @@ function Results() {
     <div className="space-y-6">
       <div className="flex items-center gap-2 rounded-full px-4 py-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)", maxWidth: 520 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-         <input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} onFocus={() => { if (!searchStartedRef.current) { searchStartedRef.current = true; posthog.capture("search_started", { query: term.trim() }); } }} autoFocus placeholder="Search videos, channels, clubs, people..." className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} />
+         <input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} onFocus={() => { if (!searchStartedRef.current) { searchStartedRef.current = true; posthog.capture("search_started", { query: term.trim() }); } }} autoFocus placeholder="Search videos, channels, communities, people..." className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} />
         <button onClick={go} className="btn-brand rounded-full px-3 py-1 text-xs">Search</button>
       </div>
 
       {!debouncedTerm ? (
-        <p className="text-sm" style={{ color: "var(--muted)" }}>Search for videos, channels, clubs and people.</p>
+        <p className="text-sm" style={{ color: "var(--muted)" }}>Search for videos, channels, communities and people.</p>
       ) : loading ? (
         <p className="text-sm" style={{ color: "var(--muted)" }}>Searching "{debouncedTerm}"...</p>
       ) : (
@@ -213,10 +213,10 @@ function ChannelResults({ channels, error, query }) {
 function Clubs({ clubs, query }) {
   return (
     <section>
-      <h2 className="mb-3 font-display text-lg font-bold">Clubs</h2>
+          <h2 className="mb-3 font-display text-lg font-bold">Communities</h2>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {clubs.map((c) => (
-          <Link key={c.slug} href="/clubs" className="group" onClick={() => posthog.capture("search_club_clicked", { query, resultType: "club" })}>
+          <Link key={c.slug} href={`/communities/${c.slug}`} className="group" onClick={() => posthog.capture("search_club_clicked", { query, resultType: "community" })}>
             <div className="overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
               <img src={c.banner} alt="" loading="lazy" className="h-24 w-full object-cover" />
               <div className="p-3"><div className="text-sm font-semibold">{c.name}</div><div className="mt-1 line-clamp-2 text-[11px]" style={{ color: "var(--muted)" }}>{c.description}</div></div>

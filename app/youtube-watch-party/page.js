@@ -43,7 +43,7 @@ export default function YouTubeWatchPartyPage() {
 
       <section className="campaign-section mx-auto mt-20 max-w-6xl"><p className="campaign-eyebrow">Make it a hangout</p><h2>Chat While Watching</h2><div className="mt-8 grid gap-4 md:grid-cols-3"><Benefit icon={<MessageCircle size={22} />} title="Live room chat" text="Keep the conversation next to the video instead of splitting it across apps." /><Benefit icon={<Sparkles size={22} />} title="Timeline reactions" text="Drop a reaction at the exact moment that made everyone laugh." /><Benefit icon={<Users size={22} />} title="Invite your people" text="A single link gets the group from group chat to watch room quickly." /></div></section>
 
-      <section className="campaign-section mx-auto mt-20 max-w-5xl"><p className="campaign-eyebrow">Why YouToo</p><h2>More than a synchronized player</h2><p className="campaign-lead">YouToo is designed for repeat hangouts: friends, direct messages, channel clubs, public profiles, and live rooms all connect around the videos you care about.</p></section>
+      <section className="campaign-section mx-auto mt-20 max-w-5xl"><p className="campaign-eyebrow">Why YouToo</p><h2>More than a synchronized player</h2><p className="campaign-lead">YouToo is designed for repeat hangouts: friends, direct messages, communities, public profiles, and live rooms all connect around the videos you care about.</p></section>
 
       <section className="campaign-section mx-auto mt-20 max-w-6xl"><p className="campaign-eyebrow">Answers before you start</p><h2>Frequently Asked Questions</h2><div className="mt-7 grid gap-3 md:grid-cols-2">{faqs.map(([q, a]) => <details key={q} className="wyt-faq"><summary>{q}</summary><p>{a}</p></details>)}</div></section>
     </div>

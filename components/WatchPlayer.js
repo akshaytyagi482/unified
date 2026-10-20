@@ -107,7 +107,7 @@ function WebcamStrip() {
   );
 }
 
-export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab = "chat" }) {
+export default function WatchPlayer({ video, initialParty = "", startParty = false, startAt = 0, tab = "chat" }) {
   const socket = useSocket();
   const sharedParty = String(initialParty || "").trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
   const partyId = sharedParty || video.slug;
@@ -116,11 +116,12 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
   const applyingRemote = useRef(false);
   const lastAnchor = useRef(0);
   const playingRef = useRef(false);
-  const partyOpenRef = useRef(Boolean(sharedParty));
+  const partyOpenRef = useRef(Boolean(sharedParty || startParty));
   const joinTs = useRef(null);
   const lastSyncTs = useRef(0);
   const lastRosterCount = useRef(0);
   const inviteAcceptedFired = useRef(false);
+  const startPartyHandled = useRef(false);
 
   const [me, setMe] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -130,7 +131,7 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
   const [partyTab, setPartyTab] = useState(tab);
   const [partyPanelOpen, setPartyPanelOpen] = useState(true);
   useEffect(() => { setPartyTab(tab); }, [tab]);
-  const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty));
+  const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty || startParty));
   const [ready, setReady] = useState(false);
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(video.durationSeconds || 0);
@@ -257,6 +258,18 @@ export default function WatchPlayer({ video, initialParty = "", startAt = 0, tab
       });
     }
   }, [sharedParty]);
+  useEffect(() => {
+    if (!startParty || sharedParty || !authChecked || startPartyHandled.current) return;
+    startPartyHandled.current = true;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("startParty");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {}
+    joinTs.current = Date.now();
+    posthog.capture("watch_party_created", { partyId, isPublic, participantCount: 1, source: "home_hero", authenticated: Boolean(me?.handle), device: getDevice() });
+    if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {});
+  }, [startParty, sharedParty, partyId, authChecked, me?.handle, isPublic]);
 
   // Broadcast what I'm watching — party or not — so friends see the video
   // (not just "online") and can jump in. Opt-out via the shareWatching toggle.

@@ -38,11 +38,14 @@ export default async function HomePage({ searchParams }) {
   const filtered = categoryFallback ? videos : exactCategoryVideos;
   const spotlight = friendsWatching.length ? friendsWatching : videos.slice(0, 4);
   const spotlightTitle = friendsWatching.length ? "Watching now with friends" : "Popular on YouToo";
+  const startWatchHref = spotlight[0]?.slug
+    ? `/watch/${encodeURIComponent(spotlight[0].slug)}?startParty=1`
+    : "/search";
 
   return (
     <div className="home-page space-y-10">
       <PageViewTracker />
-      <HomeHero />
+      <HomeHero startHref={startWatchHref} />
       {/* Compact welcome card — keep the dashboard and videos visible. */}
       <section
         className="card flex flex-wrap items-center gap-4 px-5 py-4 lg:hidden"
@@ -55,10 +58,10 @@ export default async function HomePage({ searchParams }) {
           👋 New to YouToo?
         </span>
         <p className="font-display text-base font-bold">
-          Learn how watch parties, clubs, and friends work in under a minute.
+          Learn how watch parties, communities, and friends work in under a minute.
         </p>
         <p className="hidden" style={{ color: "var(--muted)" }}>
-          Presence, watch parties, channel clubs, bounty boards and timestamp reactions —
+          Presence, watch parties, communities, bounty boards and timestamp reactions —
           a friendship-first layer over the whole library.
         </p>
         <div className="ml-auto shrink-0">
@@ -82,19 +85,19 @@ export default async function HomePage({ searchParams }) {
 
       <section>
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="home-section-title">Popular Clubs</h2>
-          <Link href="/clubs" className="text-sm font-semibold" style={{ color: "var(--brand)" }}>View all</Link>
+          <h2 className="home-section-title">Popular Communities</h2>
+          <Link href="/communities" className="text-sm font-semibold" style={{ color: "var(--brand)" }}>View all</Link>
         </div>
         {clubs.length ? (
           <div className="home-club-grid">
             {clubs.slice(0, 4).map((club) => (
-              <Link key={club.slug} href="/clubs" className="home-club-card">
+              <Link key={club.slug} href={`/communities/${club.slug}`} className="home-club-card">
                 {club.banner ? <img src={club.banner} alt="" className="home-club-avatar" /> : <span className="home-club-avatar">{club.name?.[0] || "C"}</span>}
                 <div><h3>{club.name}</h3><p>{club.description}</p><small>{(club.memberCount || 0).toLocaleString()} members</small></div>
               </Link>
             ))}
           </div>
-        ) : <div className="home-empty"><b>No clubs yet.</b><span>Create the first community around your favorite topic.</span><Link href="/clubs">Create a club</Link></div>}
+        ) : <div className="home-empty"><b>No communities yet.</b><span>Create the first community around your favorite topic.</span><Link href="/communities">Create a community</Link></div>}
       </section>
 
       {liveParties.length > 0 && (

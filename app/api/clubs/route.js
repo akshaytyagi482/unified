@@ -21,10 +21,10 @@ export async function GET(request) {
   return NextResponse.json({ count: clubs.length, clubs });
 }
 
-// POST /api/clubs  { name, description, accent?, banner? }  -> create a club
+// POST /api/clubs  { name, description, accent?, banner? }  -> create a community
 export async function POST(request) {
   const session = await getSession();
-  if (!session) return NextResponse.json({ ok: false, error: "Please sign in to create a club." }, { status: 401 });
+  if (!session) return NextResponse.json({ ok: false, error: "Please sign in to create a community." }, { status: 401 });
   if (await isBanned(session.handle)) return Response.json({ ok: false, error: "This account has been suspended." }, { status: 403 });
   const rl = await rateLimit(`club:create:${session.handle}`, 5, 600);
   if (!rl.allowed) return NextResponse.json({ ok: false, error: "Too many clubs too fast — try later." }, { status: 429 });
@@ -34,7 +34,7 @@ export async function POST(request) {
   const description = String(b.description || "").slice(0, 300).trim();
   const accent = /^#[0-9a-fA-F]{3,8}$/.test(b.accent) ? b.accent : "#06E7C4";
   const banner = IMG_OK(b.banner) && b.banner ? b.banner : "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1200&q=70";
-  if (name.length < 3) return NextResponse.json({ ok: false, error: "Give your club a name (3+ characters)." }, { status: 400 });
+  if (name.length < 3) return NextResponse.json({ ok: false, error: "Give your community a name (3+ characters)." }, { status: 400 });
 
   const slug = `${slugify(name)}-${Math.random().toString(36).slice(2, 6)}`;
   const record = {
@@ -49,7 +49,7 @@ export async function POST(request) {
       const Club = (await import("@/models/Club")).default;
       await Club.create(record);
     } catch {
-      return NextResponse.json({ ok: false, error: "Could not create club." }, { status: 500 });
+      return NextResponse.json({ ok: false, error: "Could not create community." }, { status: 500 });
     }
   } else {
     runtimeClubs.unshift({ slug, name, description, accent, banner, creatorHandle: session.handle, memberCount: 0 });

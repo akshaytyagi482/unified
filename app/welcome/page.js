@@ -30,7 +30,7 @@ export const metadata = {
 const faqs = [
   ["Can I watch YouTube with friends online?", "Yes. Create a free watch party on YouToo, paste or pick a YouTube video, and share the invite link. Everyone who opens it watches the same video in sync — play, pause, and seek stay aligned across the whole room."],
   ["Is it free?", "Yes. YouToo is free to use and does not add ads on top of the video experience."],
-  ["Do friends need an account?", "No. Anyone with the invite link can open the room and start watching without signing up — they just pick a nickname. Creating a YouToo account unlocks extras like friends, chat history, notifications, and clubs."],
+  ["Do friends need an account?", "No. Anyone with the invite link can open the room and start watching without signing up — they just pick a nickname. Creating a YouToo account unlocks extras like friends, chat history, notifications, and communities."],
   ["Does it work on mobile?", "Yes. YouToo is built for the web and works on phones and desktops alike. Friends join from the same link on whatever device they are using — no app to install and no browser extension."],
   ["How does synchronized playback work?", "One person hosts the room and controls the video. When the host plays, pauses, or seeks, YouToo broadcasts that same position to everyone in the party so you all stay on the same frame. Each viewer keeps their own captions, speed, quality, and filters."],
   ["Are watch parties public or private?", "Both. You can keep a party invite-only by sharing the link with just your friends, or list it publicly so anyone browsing live parties can drop in. You control who can join."],
@@ -110,7 +110,7 @@ export default function WelcomePage() {
           <Feature icon={<Play size={22} />} title="Watch videos together" text="Sync play, pause, and seeking with the people you invited." />
           <Feature icon={<MessageCircle size={22} />} title="Chat while watching" text="Send party chat, DMs, reactions, and invitations in the moment." />
           <Feature icon={<Zap size={22} />} title="See friends watching" text="Know when friends are online and what they are watching alongside." />
-          <Feature icon={<Users size={22} />} title="Join channel clubs" text="Find people who care about the same creators, videos, and interests." />
+          <Feature icon={<Users size={22} />} title="Join communities" text="Find people who care about the same creators, videos, and interests." />
           <Feature icon={<Clapperboard size={22} />} title="Build communities" text="Create groups, start conversations, and turn viewers into regulars." />
         </div>
       </section>
@@ -148,7 +148,7 @@ export default function WelcomePage() {
         <div className="grid gap-7 md:grid-cols-3">
           <Info icon={<Globe2 size={21} />} title="Supported video platform" text="YouToo is made for YouTube — paste a link or choose a video and watch it together." />
           <Info icon={<ShieldCheck size={21} />} title="Your controls stay yours" text="Each viewer keeps personal captions, speed, quality, and visual settings." />
-          <Info icon={<Clapperboard size={21} />} title="More than a player" text="Discover live parties, make friends, send DMs, create clubs, and share reactions." />
+          <Info icon={<Clapperboard size={21} />} title="More than a player" text="Discover live parties, make friends, send DMs, create communities, and share reactions." />
         </div>
       </section>
 

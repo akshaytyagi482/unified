@@ -97,7 +97,7 @@ export default function Nav() {
         <div className="mx-auto hidden w-full max-w-xl items-center gap-2 lg:flex">
           <div className="flex w-full items-center gap-2 rounded-xl px-4 py-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runSearch()} className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="Search videos, clubs, people…" aria-label="Search" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runSearch()} className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="Search videos, communities, people…" aria-label="Search" />
           </div>
         </div>
 
