@@ -12,7 +12,8 @@ export async function generateMetadata({ params }) {
     title: `${community.name} Community`,
     description: community.description || `Join the conversation in ${community.name} on YouToo.`,
     alternates: { canonical: `/communities/${community.slug}` },
-    robots: { index: false, follow: true },
+    robots: { index: (community.threads || []).some((thread) => `${thread.title || ""} ${thread.body || ""}`.trim().split(/\s+/).filter(Boolean).length >= 20) || (community.description || "").trim().length >= 80, follow: true },
+    openGraph: { type: "website", title: `${community.name} Community`, description: community.description || `Public discussions in ${community.name} on YouToo.` },
   };
 }
 
@@ -20,5 +21,5 @@ export default async function CommunityPage({ params }) {
   const { slug } = await params;
   const [community, communities] = await Promise.all([getClubBySlug(slug), getClubs()]);
   if (!community) notFound();
-  return <ClubsBrowser clubs={communities} initialSlug={slug} />;
+  return <ClubsBrowser clubs={communities} initialSlug={slug} initialCommunity={community} />;
 }

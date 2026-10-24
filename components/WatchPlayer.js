@@ -13,11 +13,12 @@ function loadYT() {
   if (typeof window === "undefined") return Promise.resolve(null);
   if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
   if (ytReady) return ytReady;
-  ytReady = new Promise((resolve) => {
+  ytReady = new Promise((resolve, reject) => {
     const prev = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => { if (typeof prev === "function") prev(); resolve(window.YT); };
     const s = document.createElement("script");
     s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => { ytReady = null; reject(new Error("YouTube player API failed to load.")); };
     document.head.appendChild(s);
   });
   return ytReady;
@@ -133,9 +134,17 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
   useEffect(() => { setPartyTab(tab); }, [tab]);
   const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty || startParty));
   const [ready, setReady] = useState(false);
+  const [playerError, setPlayerError] = useState("");
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(video.durationSeconds || 0);
   const [filter, setFilter] = useState("none");
+
+  // Dynamic /watch/[id] navigations can preserve the previous scroll position.
+  // Put the player at the top whenever a video page is entered.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [video.slug]);
   const [picker, setPicker] = useState(false);
   const [connected, setConnected] = useState(false);
   const [members, setMembers] = useState(1);
@@ -319,6 +328,9 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
 
   useEffect(() => {
     let poll, cancelled = false;
+    setReady(false);
+    setPlayerError("");
+    setAutoplayBlocked(false);
     loadYT().then((YT) => {
       if (cancelled || !YT || !containerRef.current) return;
       const player = new YT.Player(containerRef.current, {
@@ -326,11 +338,30 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
         height: "100%",
         videoId: video.youtubeId,
         // startAt = resume point from watch history; party sync overrides it.
-        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 1, origin: window.location.origin, ...(startAt > 0 && !sharedParty ? { start: Math.floor(startAt) } : {}) },
+        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 1, autoplay: 1, mute: 1, origin: window.location.origin, ...(startAt > 0 && !sharedParty ? { start: Math.floor(startAt) } : {}) },
         events: {
-          onReady: () => { setReady(true); const d = player.getDuration && player.getDuration(); if (d) setDur(d); },
+          onReady: () => {
+            setReady(true);
+            const d = player.getDuration && player.getDuration(); if (d) setDur(d);
+            // Muted autoplay is permitted by more browsers; sound can be enabled
+            // by the viewer with the player's controls after playback begins.
+            try { player.mute(); player.playVideo(); } catch {}
+          },
+          onAutoplayBlocked: () => setAutoplayBlocked(true),
+          onError: (event) => {
+            const messages = {
+              2: "This video link is invalid.",
+              5: "YouTube could not play this video in the embedded player.",
+              100: "This video is unavailable or private.",
+              101: "The video owner does not allow playback on other websites.",
+              150: "The video owner does not allow playback on other websites.",
+              153: "YouTube could not verify this embedded player. Try opening the video on YouTube.",
+            };
+            setPlayerError(messages[event.data] || "YouTube could not load this video.");
+          },
           onStateChange: (e) => {
             const S = window.YT.PlayerState;
+            if (e.data === S.PLAYING) setAutoplayBlocked(false);
             // Viewers can use YouTube's local controls, but cannot change the
             // shared timeline. Immediately return them to the host's state.
             if (partyOpenRef.current && !isHostRef.current && !applyingRemote.current && (e.data === S.PLAYING || e.data === S.PAUSED)) {
@@ -387,6 +418,11 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
           socket.emit("party:anchor", { partyId, anchor: ct, isPlaying: true });
         }
       }, 350);
+    }).catch(() => {
+      if (!cancelled) {
+        setReady(true);
+        setPlayerError("YouTube's player could not load. Check your connection or content blocker, then reload the page.");
+      }
     });
     return () => {
       cancelled = true; if (poll) clearInterval(poll);
@@ -657,7 +693,17 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
         <div>
           <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>
             <div className="aspect-video w-full" style={{ filter: FILTERS[filter] }}><div ref={containerRef} className="h-full w-full" /></div>
-            {!ready && <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm" style={{ color: "var(--muted)" }}>Loading player...</div>}
+            {playerError ? (
+              <div className="absolute inset-0 grid place-items-center bg-black/80 p-5 text-center text-sm" style={{ color: "var(--muted)" }}>
+                <div><p>{playerError}</p><a className="mt-3 inline-block underline" href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.youtubeId)}`} target="_blank" rel="noreferrer">Open on YouTube</a></div>
+              </div>
+            ) : !ready ? (
+              <div className="absolute inset-0 grid place-items-center text-sm" style={{ color: "var(--muted)" }}>Loading player...</div>
+            ) : autoplayBlocked ? (
+              <div className="absolute inset-0 grid place-items-center bg-black/55">
+                <button onClick={() => { try { playerRef.current?.unMute?.(); playerRef.current?.playVideo?.(); setAutoplayBlocked(false); } catch {} }} className="btn-brand rounded-xl px-5 py-3 text-sm font-semibold">Play video</button>
+              </div>
+            ) : null}
           </div>
 
           {partyOpen && <WebcamStrip />}

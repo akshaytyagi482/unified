@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 /** Channel Clubs — public community spaces attached to a creator. */
 const ReplySchema = new mongoose.Schema(
-  { author: String, authorHandle: String, body: String, at: { type: Date, default: Date.now } },
+  { author: String, authorHandle: String, body: String, parentId: String, at: { type: Date, default: Date.now } },
   { _id: true }
 );
 
@@ -13,6 +13,9 @@ const ThreadSchema = new mongoose.Schema(
     authorAvatar: String,
     body: String,
     title: String,
+    kind: { type: String, enum: ["text", "link", "image"], default: "text" },
+    url: String,
+    imageUrl: String,
     likes: { type: Number, default: 0 },
     score: Number,
     likedBy: [String],

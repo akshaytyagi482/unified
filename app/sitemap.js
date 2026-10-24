@@ -1,6 +1,7 @@
 import { SITE_URL } from "@/lib/seo";
+import { getClubs } from "@/lib/data";
 
-export default function sitemap() {
+export default async function sitemap() {
   // Public, indexable routes only — private/user-specific pages (/messages,
   // /friends, /customize, /moderation) are deliberately absent and disallowed
   // in robots so the signals agree.
@@ -26,5 +27,29 @@ export default function sitemap() {
     priority,
   }));
 
-  return [...staticRoutes];
+  const clubs = await getClubs();
+  const communityRoutes = [];
+  for (const club of clubs) {
+    if ((club.threads || []).length || (club.description || "").trim().length >= 80) {
+      communityRoutes.push({
+        url: `${SITE_URL}/communities/${encodeURIComponent(club.slug)}`,
+        lastModified: club.updatedAt ? new Date(club.updatedAt) : new Date(),
+        changeFrequency: "daily",
+        priority: 0.6,
+      });
+    }
+    for (const thread of club.threads || []) {
+      const words = `${thread.title || ""} ${thread.body || ""}`.trim().split(/\s+/).filter(Boolean).length;
+      if (words < 20) continue;
+      communityRoutes.push({
+        url: `${SITE_URL}/communities/${encodeURIComponent(club.slug)}/${encodeURIComponent(thread._id)}`,
+        lastModified: new Date(thread.updatedAt || thread.replies?.at(-1)?.at || club.updatedAt || thread.createdAt || Date.now()),
+        changeFrequency: "weekly",
+        priority: 0.5,
+      });
+      if (communityRoutes.length >= 5000) break;
+    }
+    if (communityRoutes.length >= 5000) break;
+  }
+  return [...staticRoutes, ...communityRoutes];
 }

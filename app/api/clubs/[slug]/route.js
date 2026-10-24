@@ -9,9 +9,9 @@ import { rateLimit } from "@/lib/redis";
 import { clubState, runtimeClubs } from "@/lib/runtimeStore";
 import { createNotification } from "@/lib/notify";
 import { isBanned } from "@/lib/blocks";
+import { newClubSubdocumentId } from "@/lib/clubIds";
 
 const IMG_OK = (u) => /^https:\/\/[^\s"']+$/.test(u);
-const rid = (p) => p + Math.random().toString(36).slice(2, 9);
 const idEq = (a, b) => String(a) === String(b);
 
 export async function GET(_req, { params }) {
@@ -82,9 +82,14 @@ export async function POST(request, { params }) {
 
   if (action === "thread") {
     const title = String(b.title || "").slice(0, 180).trim();
-    const body = String(b.body || "").slice(0, 1000).trim();
-    if (!title && !body) return NextResponse.json({ ok: false, error: "Add a title or some text first." }, { status: 400 });
-    const thread = { _id: rid("th_"), author: session.name || handle, authorHandle: handle, authorAvatar: "", title, body, likes: 0, likedBy: [], upvotedBy: [], downvotedBy: [], replies: [], createdAt: new Date() };
+    const body = String(b.body || "").slice(0, 10000).trim();
+    const kind = ["text", "link", "image"].includes(b.kind) ? b.kind : "text";
+    const url = String(b.url || "").trim();
+    const imageUrl = String(b.imageUrl || "").trim();
+    if (!title) return NextResponse.json({ ok: false, error: "Add a title first." }, { status: 400 });
+    if (kind === "link" && !/^https:\/\//i.test(url)) return NextResponse.json({ ok: false, error: "Add a valid HTTPS link." }, { status: 400 });
+    if (kind === "image" && !IMG_OK(imageUrl)) return NextResponse.json({ ok: false, error: "Add a valid HTTPS image URL." }, { status: 400 });
+    const thread = { _id: newClubSubdocumentId(conn, "th_"), author: session.name || handle, authorHandle: handle, authorAvatar: "", title, body, kind, url: kind === "link" ? url : "", imageUrl: kind === "image" ? imageUrl : "", likes: 0, score: 0, likedBy: [], upvotedBy: [], downvotedBy: [], replies: [], createdAt: new Date() };
     if (conn) await Club.updateOne({ slug }, { $push: { threads: { $each: [thread], $position: 0 } } });
     else clubState(slug).threads.unshift(thread);
     return NextResponse.json({ ok: true, thread });
@@ -146,10 +151,11 @@ export async function POST(request, { params }) {
   if (action === "reply") {
     const rb = String(b.body || "").slice(0, 500).trim();
     if (!rb) return NextResponse.json({ ok: false, error: "Empty." }, { status: 400 });
-    const reply = { _id: rid("re_"), author: session.name || handle, authorHandle: handle, body: rb, at: new Date() };
+    const reply = { _id: newClubSubdocumentId(conn, "re_"), author: session.name || handle, authorHandle: handle, body: rb, parentId: String(b.parentId || "").slice(0, 64), at: new Date() };
     return withClub((c) => {
       const th = (c.threads || []).find((x) => idEq(x._id, b.id));
       if (!th) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+      if (reply.parentId && !(th.replies || []).some((x) => idEq(x._id, reply.parentId))) return NextResponse.json({ ok: false, error: "Parent comment not found." }, { status: 404 });
       if (th.authorHandle && th.authorHandle !== handle) createNotification({ toHandle: th.authorHandle, kind: "reply", text: `@${handle} replied to your post`, link: `/communities/${slug}` }).catch(() => {});
       th.replies = [...(th.replies || []), reply];
       return NextResponse.json({ ok: true, reply });
@@ -160,7 +166,7 @@ export async function POST(request, { params }) {
     const image = String(b.image || "").trim();
     const caption = String(b.caption || "").slice(0, 140).trim();
     if (!IMG_OK(image)) return NextResponse.json({ ok: false, error: "Paste a valid https image link." }, { status: 400 });
-    const art = { _id: rid("fa_"), author: session.name || handle, authorHandle: handle, image, caption, likes: 0, likedBy: [] };
+    const art = { _id: newClubSubdocumentId(conn, "fa_"), author: session.name || handle, authorHandle: handle, image, caption, likes: 0, likedBy: [] };
     if (conn) await Club.updateOne({ slug }, { $push: { fanArt: { $each: [art], $position: 0 } } });
     else clubState(slug).fanArt.unshift(art);
     return NextResponse.json({ ok: true, art });

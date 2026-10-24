@@ -74,7 +74,7 @@ export default function LoginForm() {
       posthog.capture(eventName, {
         authentication_method: "handle_password",
       });
-      window.location.href = "/";
+      window.location.href = mode === "signup" ? "/onboarding" : "/";
     } catch {
       setErr("Network error. Please try again.");
       setBusy(false);

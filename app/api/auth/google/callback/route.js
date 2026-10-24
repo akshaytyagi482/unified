@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { setSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { createPostHogClient } from "@/lib/posthog";
+import { runtimeUsers } from "@/lib/runtimeStore";
 
 const site = () => process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -48,6 +49,7 @@ export async function GET(req) {
     const name = profile.name || handle;
 
     const conn = await connectDB();
+    let needsOnboarding = false;
     if (conn) {
       const User = (await import("@/models/User")).default;
       let user = await User.findOne({ $or: [{ googleId: profile.sub }, { email }] }).lean();
@@ -58,8 +60,11 @@ export async function GET(req) {
         const created = await User.create({ handle, name, email, googleId: profile.sub, avatar: profile.picture });
         user = created.toObject();
       }
+      needsOnboarding = !user.onboardingCompleted;
       await setSession({ handle: user.handle, name: user.name });
     } else {
+      needsOnboarding = !runtimeUsers.some((entry) => entry.handle === handle && entry.onboardingCompleted);
+      if (!runtimeUsers.some((entry) => entry.handle === handle)) runtimeUsers.push({ handle, name, email, avatar: profile.picture, interests: [], onboardingCompleted: false });
       await setSession({ handle, name });
     }
     const posthog = createPostHogClient();
@@ -69,7 +74,7 @@ export async function GET(req) {
       properties: { authentication_method: "google" },
     });
     await posthog.shutdown();
-    return Response.redirect(`${site()}/`, 302);
+    return Response.redirect(`${site()}${needsOnboarding ? "/onboarding" : "/"}`, 302);
   } catch {
     return Response.redirect(`${site()}/login?error=oauth_failed`, 302);
   }

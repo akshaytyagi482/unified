@@ -36,6 +36,8 @@ const UserSchema = new mongoose.Schema(
       },
     ],
     achievements: [AchievementRefSchema],
+    interests: [{ type: String, enum: ["anime", "kpop", "gaming", "movies", "sports", "music", "study"] }],
+    onboardingCompleted: { type: Boolean, default: false },
     // Monetization: YouToo VIP replaces the classic subscription.
     isVip: { type: Boolean, default: false },
     theme: { type: String, enum: ["teal", "gold"], default: "teal" },

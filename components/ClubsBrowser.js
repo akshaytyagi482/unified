@@ -10,19 +10,22 @@ import ConfirmButton from "@/components/ConfirmButton";
 import posthog from "posthog-js";
 
 const im = (id, w = 640) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
+const memberLabel = (count) => Number(count || 0) < 10 ? "New · join early" : `${Number(count).toLocaleString()} members`;
 
-export default function ClubsBrowser({ clubs: initial, initialSlug = null }) {
+export default function ClubsBrowser({ clubs: initial, initialSlug = null, initialCommunity = null }) {
   const router = useRouter();
   const [me, setMe] = useState(null);
   const [query, setQuery] = useState("");
   const [clubs, setClubs] = useState(initial || []);
-  const [activeSlug, setActiveSlug] = useState(null);
-  const [club, setClub] = useState(null);
+  const [activeSlug, setActiveSlug] = useState(initialSlug);
+  const [club, setClub] = useState(initialCommunity);
   const [tab, setTab] = useState("discussion");
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ name: "", description: "" });
   const [thread, setThread] = useState("");
   const [threadTitle, setThreadTitle] = useState("");
+  const [postKind, setPostKind] = useState("text");
+  const [postUrl, setPostUrl] = useState("");
   const [sort, setSort] = useState("hot");
   const [art, setArt] = useState({ image: "", caption: "" });
   const [busy, setBusy] = useState(false);
@@ -52,8 +55,10 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null }) {
   }, [router]);
 
   useEffect(() => {
-    if (initialSlug) openClub(initialSlug);
-  }, [initialSlug, openClub]);
+    if (!initialSlug) return;
+    if (initialCommunity?.slug === initialSlug) { setActiveSlug(initialSlug); setClub(initialCommunity); }
+    else openClub(initialSlug);
+  }, [initialSlug, initialCommunity, openClub]);
 
   const requireAuth = () => { if (!me) { window.location.href = "/login"; return false; } return true; };
   const refreshList = () => fetch("/api/clubs?q=", { credentials: "same-origin" }).then((r) => r.json()).then((x) => setClubs(x.clubs || [])).catch(() => {});
@@ -84,8 +89,15 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null }) {
 
   async function postThread() {
     if (!requireAuth() || (!threadTitle.trim() && !thread.trim())) return;
-    const d = await act({ action: "thread", title: threadTitle, body: thread });
-    if (d.ok) { setClub((c) => ({ ...c, threads: [d.thread, ...(c.threads || [])] })); setThread(""); setThreadTitle(""); posthog.capture("community_post_created", { communityId: club.slug }); }
+    setErr("");
+    const d = await act({ action: "thread", title: threadTitle, body: thread, kind: postKind, ...(postKind === "link" ? { url: postUrl } : {}), ...(postKind === "image" ? { imageUrl: postUrl } : {}) });
+    if (!d.ok) { setErr(d.error || "Could not publish your post. Please try again."); return; }
+    setClub((c) => ({ ...c, threads: [d.thread, ...(c.threads || [])] }));
+    setThread("");
+    setThreadTitle("");
+    setPostUrl("");
+    setPostKind("text");
+    posthog.capture("community_post_created", { communityId: club.slug });
   }
   async function voteThread(th, value) {
     if (!requireAuth()) return;
@@ -143,7 +155,7 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null }) {
                 <div className="flex-1">
                   <div className="flex items-center gap-2"><span className="grid h-10 w-10 place-items-center rounded-full text-sm font-black" style={{ background: club.accent || "var(--brand)", color: "var(--brand-ink)" }}>r/</span><div><h1 className="font-display text-2xl font-extrabold">{club.name}</h1><p className="text-xs" style={{ color: "var(--muted-2)" }}>youtoo.tech/communities/{club.slug}</p></div></div>
                   <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>{club.description}</p>
-                  <div className="mt-1 font-mono text-xs" style={{ color: "var(--brand)" }}>{(club.memberCount || 0).toLocaleString()} members</div>
+                  <div className="mt-1 font-mono text-xs" style={{ color: "var(--brand)" }}>{memberLabel(club.memberCount)}</div>
                 </div>
                 <div className="flex flex-col items-end gap-1.5">
                   <button onClick={toggleJoin} className="rounded-xl px-5 py-2.5 text-sm font-bold" style={{ background: joined ? "transparent" : "var(--brand)", color: joined ? "var(--brand)" : "var(--brand-ink)", border: joined ? "1px solid var(--line-2)" : "none" }}>{joined ? "Joined ✓" : "Join community"}</button>
@@ -162,7 +174,12 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null }) {
               <div className="space-y-3">
                 <div className="card space-y-2 p-3">
                   <input value={threadTitle} onChange={(e) => setThreadTitle(e.target.value)} maxLength={180} placeholder={me ? "Post title" : "Sign in to post…"} className="field" />
-                  <div className="flex gap-2"><textarea value={thread} onChange={(e) => setThread(e.target.value)} rows={2} maxLength={1000} placeholder="Add context or start a discussion (optional)…" className="field resize-y" /><button onClick={postThread} className="btn-brand shrink-0 rounded-lg px-4 text-sm">Post</button></div>
+                  <div className="flex flex-wrap gap-2">
+                    {[["text", "Text"], ["link", "Link"], ["image", "Image"]].map(([kind, label]) => <button type="button" key={kind} onClick={() => setPostKind(kind)} className="chip" data-active={postKind === kind ? "true" : "false"}>{label}</button>)}
+                  </div>
+                  {postKind !== "text" && <input type="url" value={postUrl} onChange={(e) => setPostUrl(e.target.value)} placeholder={postKind === "link" ? "https://link-to-share.com" : "https://image-url.jpg"} className="field" />}
+                  <div className="flex gap-2"><textarea value={thread} onChange={(e) => setThread(e.target.value)} rows={3} maxLength={10000} placeholder="Add context or start a discussion (optional)…" className="field resize-y" /><button onClick={postThread} className="btn-brand shrink-0 rounded-lg px-4 text-sm">Post</button></div>
+                  {err && <div className="text-xs" role="alert" style={{ color: "var(--coral)" }}>{err}</div>}
                 </div>
                 <div className="flex items-center justify-between rounded-xl px-3 py-2" style={{ background: "var(--panel-2)", border: "1px solid var(--line)" }}><span className="text-xs font-semibold">Community posts</span><div className="flex gap-1">{[["hot", "Hot"], ["new", "New"], ["top", "Top"]].map(([key, label]) => <button key={key} onClick={() => setSort(key)} className="rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ background: sort === key ? "var(--brand)" : "transparent", color: sort === key ? "var(--brand-ink)" : "var(--muted)" }}>{label}</button>)}</div></div>
                 {sortedThreads.length === 0 && <p className="text-sm" style={{ color: "var(--muted)" }}>No posts yet — be the first.</p>}
@@ -189,10 +206,11 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null }) {
                       {editingThread === th._id ? (
                         <div className="mt-2"><textarea value={editThreadText} onChange={(e) => setEditThreadText(e.target.value)} rows={2} className="field resize-y" /><div className="mt-1 flex gap-3 text-[11px]"><button onClick={() => saveEditThread(th)} style={{ color: "var(--brand)" }}>Save</button><button onClick={() => setEditingThread(null)} style={{ color: "var(--muted)" }}>Cancel</button></div></div>
                       ) : (
-                        <>{(th.title || th.body) && <h2 className="mt-2 text-base font-bold">{th.title || th.body.split("\n")[0]}</h2>}{th.title && th.body && <p className="mt-1 whitespace-pre-wrap text-sm" style={{ color: "var(--muted)" }}>{th.body}</p>}</>
+                        <><Link href={`/communities/${encodeURIComponent(club.slug)}/${encodeURIComponent(th._id)}`} className="mt-2 block text-base font-bold hover:underline">{th.title || th.body.split("\n")[0]}</Link>{th.kind === "link" && th.url && <a href={th.url} target="_blank" rel="nofollow noopener noreferrer" className="mt-1 block truncate text-sm underline" style={{ color: "var(--brand)" }}>{th.url}</a>}{th.kind === "image" && th.imageUrl && <Link href={`/communities/${encodeURIComponent(club.slug)}/${encodeURIComponent(th._id)}`}><img src={th.imageUrl} alt={th.title} loading="lazy" className="mt-2 max-h-[420px] w-auto max-w-full rounded-xl object-contain" /></Link>}{th.body && <p className="mt-1 whitespace-pre-wrap text-sm" style={{ color: "var(--muted)" }}>{th.body}</p>}</>
                       )}
                       <div className="mt-2 flex items-center gap-4 text-[11px]" style={{ color: "var(--muted-2)" }}>
-                        <button onClick={() => setReplyOpen(replyOpen === th._id ? null : th._id)}>{(th.replies || []).length} replies</button>
+                        <button onClick={() => setReplyOpen(replyOpen === th._id ? null : th._id)} className="hover:underline">{(th.replies || []).length} comments · reply</button>
+                        <Link href={`/communities/${encodeURIComponent(club.slug)}/${encodeURIComponent(th._id)}`} className="hover:underline">Open thread</Link>
                       </div>
                       {(th.replies || []).length > 0 && (
                         <div className="mt-2 space-y-1.5 border-l pl-3" style={{ borderColor: "var(--line)" }}>
@@ -279,12 +297,12 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null }) {
       <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {clubs.length === 0 && <p className="text-sm" style={{ color: "var(--muted)" }}>No communities match “{query}”. Start one!</p>}
         {clubs.map((c) => (
-          <button key={c.slug} onClick={() => openClub(c.slug)} className="group text-left">
+          <Link key={c.slug} href={`/communities/${encodeURIComponent(c.slug)}`} className="group text-left">
             <div className="overflow-hidden rounded-2xl" style={{ border: "1px solid var(--line)" }}>
               <div className="relative h-32"><img src={c.banner} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /><span className="absolute left-3 top-3 h-3 w-3 rounded-full" style={{ background: c.accent }} /></div>
-              <div className="p-4"><div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-full text-[10px] font-black" style={{ background: c.accent || "var(--brand)", color: "var(--brand-ink)" }}>r/</span><div><h2 className="font-display font-bold">{c.name}</h2><p className="text-[10px]" style={{ color: "var(--muted-2)" }}>youtoo.tech/communities/{c.slug}</p></div></div><p className="mt-2 line-clamp-2 text-xs" style={{ color: "var(--muted)" }}>{c.description}</p><div className="mt-2 font-mono text-[11px]" style={{ color: "var(--brand)" }}>{(c.memberCount || 0).toLocaleString()} members</div></div>
+              <div className="p-4"><div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-full text-[10px] font-black" style={{ background: c.accent || "var(--brand)", color: "var(--brand-ink)" }}>r/</span><div><h2 className="font-display font-bold">{c.name}</h2><p className="text-[10px]" style={{ color: "var(--muted-2)" }}>youtoo.tech/communities/{c.slug}</p></div></div><p className="mt-2 line-clamp-2 text-xs" style={{ color: "var(--muted)" }}>{c.description}</p><div className="mt-2 font-mono text-[11px]" style={{ color: "var(--brand)" }}>{memberLabel(c.memberCount)}</div></div>
             </div>
-          </button>
+          </Link>
         ))}
       </div>
     </div>

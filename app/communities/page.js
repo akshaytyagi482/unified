@@ -6,7 +6,7 @@ export const metadata = {
   title: "Communities",
   description: "Find your people, share posts, and join conversations in YouToo Communities.",
   alternates: { canonical: "/communities" },
-  robots: { index: false, follow: true },
+  robots: { index: true, follow: true },
 };
 
 export default async function CommunitiesPage() {

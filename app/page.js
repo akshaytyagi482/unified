@@ -93,7 +93,7 @@ export default async function HomePage({ searchParams }) {
             {clubs.slice(0, 4).map((club) => (
               <Link key={club.slug} href={`/communities/${club.slug}`} className="home-club-card">
                 {club.banner ? <img src={club.banner} alt="" className="home-club-avatar" /> : <span className="home-club-avatar">{club.name?.[0] || "C"}</span>}
-                <div><h3>{club.name}</h3><p>{club.description}</p><small>{(club.memberCount || 0).toLocaleString()} members</small></div>
+                <div><h3>{club.name}</h3><p>{club.description}</p><small>{Number(club.memberCount || 0) < 10 ? "New · join early" : `${Number(club.memberCount).toLocaleString()} members`}</small></div>
               </Link>
             ))}
           </div>
