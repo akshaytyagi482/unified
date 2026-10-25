@@ -7,6 +7,11 @@
    The VIP gold theme remains available through ThemeProvider.
    ============================================================ */
 :root {
+  /* System font stacks keep production builds independent of Google Fonts
+     being reachable from the build environment. */
+  --font-display: "Arial", "Helvetica Neue", sans-serif;
+  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --bg: #100e1b;
   --panel: #171526;
   --panel-2: #1d1b30;

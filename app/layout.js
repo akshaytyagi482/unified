@@ -1,5 +1,4 @@
 import "./globals.css";
-import { Space_Grotesk, DM_Sans, Space_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import Script from "next/script";
@@ -12,26 +11,6 @@ import MobileNav from "@/components/MobileNav";
 import PresenceAnnouncer from "@/components/PresenceAnnouncer";
 import PartyDock from "@/components/PartyDock";
 import { SITE_URL } from "@/lib/seo";
-
-// Self-hosted via next/font — no layout shift, no render-blocking CDN request.
-const display = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-display",
-  display: "swap",
-});
-const ui = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-ui",
-  display: "swap",
-});
-const mono = Space_Mono({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-mono",
-  display: "swap",
-});
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
@@ -106,10 +85,7 @@ const siteJsonLd = {
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="en"
-      className={`${display.variable} ${ui.variable} ${mono.variable}`}
-    >
+    <html lang="en">
       <head>
         <Script id="microsoft-clarity" strategy="afterInteractive">
           {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", "xn4nquspo5");`}
