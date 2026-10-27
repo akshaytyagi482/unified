@@ -15,7 +15,7 @@ const options = [
   { id: "study", name: "Study & focus", note: "Lo-fi, coworking, focus rooms", Icon: BookOpen },
 ];
 
-export default function OnboardingInterests() {
+export default function OnboardingInterests({ nextPath = "/" }) {
   const router = useRouter();
   const [selected, setSelected] = useState([]);
   const [joined, setJoined] = useState([]);
@@ -70,7 +70,7 @@ export default function OnboardingInterests() {
     {!saved ? <div className="mt-7 flex flex-wrap items-center gap-3"><button onClick={finish} disabled={!selected.length || busy} className="btn-brand inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold disabled:opacity-50">{busy ? "Saving…" : "Continue"}<ArrowRight size={16} /></button><span className="text-xs" style={{ color: "var(--muted-2)" }}>Choose at least one to get started.</span></div> : <div className="mt-7 rounded-2xl p-5" style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}>
       <h2 className="font-display text-lg font-bold">You’re ready to find your people</h2>
       {joined.length ? <><p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>We found a few communities that match your interests:</p><div className="mt-3 flex flex-wrap gap-2">{joined.map((slug) => { const club = communities.find((item) => item.slug === slug); return <Link key={slug} href={`/communities/${encodeURIComponent(slug)}`} className="chip" style={{ color: "var(--brand)" }}>{club?.name || slug}</Link>; })}</div></> : <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>No matching communities yet. You can explore existing ones or start a community for your fandom.</p>}
-      <div className="mt-4 flex flex-wrap gap-3"><button onClick={() => router.push("/")} className="btn-brand rounded-xl px-4 py-2.5 text-sm font-bold">Explore YouToo</button><Link href="/parties" className="rounded-xl px-4 py-2.5 text-sm font-semibold" style={{ border: "1px solid var(--line-2)" }}>See live parties</Link></div>
+      <div className="mt-4 flex flex-wrap gap-3"><button onClick={() => router.push(nextPath)} className="btn-brand rounded-xl px-4 py-2.5 text-sm font-bold">{nextPath === "/" ? "Explore YouToo" : "Continue where you left off"}</button><Link href="/parties" className="rounded-xl px-4 py-2.5 text-sm font-semibold" style={{ border: "1px solid var(--line-2)" }}>See live parties</Link></div>
     </div>}
     <p className="mt-8 text-xs" style={{ color: "var(--muted-2)" }}>You can change your interests later. We’ll only auto-join public communities that match what you selected.</p>
   </main>;

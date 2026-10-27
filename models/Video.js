@@ -26,6 +26,7 @@ const VideoSchema = new mongoose.Schema(
     channelName: String,
     channelHandle: String,
     thumbnail: String,
+    embeddable: Boolean,
     durationSeconds: Number,
     views: { type: Number, default: 0 },
     publishedAt: { type: Date, default: Date.now },

@@ -37,14 +37,15 @@ export default async function HomePage({ searchParams }) {
   const categoryFallback = Boolean(activeCat && exactCategoryVideos.length === 0);
   const filtered = categoryFallback ? videos : exactCategoryVideos;
   const spotlight = friendsWatching;
-  const startWatchHref = videos[0]?.slug
-    ? `/watch/${encodeURIComponent(videos[0].slug)}?startParty=1`
+  const watchNowHref = videos[0]?.slug
+    ? `/watch/${encodeURIComponent(videos[0].slug)}`
     : "/search";
+  const startWatchHref = videos[0]?.slug ? `${watchNowHref}?startParty=1` : "/search";
 
   return (
     <div className="home-page space-y-10">
       <PageViewTracker />
-      <HomeHero startHref={startWatchHref} />
+      <HomeHero startHref={watchNowHref} partyHref={startWatchHref} />
       {/* Compact welcome card — keep the dashboard and videos visible. */}
       <section
         className="card flex flex-wrap items-center gap-4 px-5 py-4 lg:hidden"
@@ -63,10 +64,9 @@ export default async function HomePage({ searchParams }) {
           Presence, watch parties, communities, bounty boards and timestamp reactions —
           a friendship-first layer over the whole library.
         </p>
-        <div className="ml-auto shrink-0">
-          <Link href="/welcome" className="btn-brand rounded-xl px-4 py-2 text-sm">
-            Take the tour
-          </Link>
+        <div className="ml-auto flex shrink-0 flex-wrap gap-2">
+          <Link href={watchNowHref} className="btn-brand rounded-xl px-4 py-2 text-sm">Watch a video</Link>
+          <Link href="/welcome" className="rounded-xl px-4 py-2 text-sm font-semibold" style={{ border: "1px solid var(--line-2)" }}>Take the tour</Link>
         </div>
       </section>
 

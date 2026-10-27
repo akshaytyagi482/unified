@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Clapperboard, Globe2, Lock, MessageCircle, Play, Radio, ShieldCheck, Smartphone, Sparkles, Users, Zap } from "lucide-react";
 import WelcomeMode from "@/components/WelcomeMode";
 import TourLink from "@/components/TourLink";
+import { getVideos } from "@/lib/data";
 
 export const metadata = {
   title: { absolute: "Watch YouTube Together Free | YouToo" },
@@ -37,7 +38,9 @@ const faqs = [
   ["What video platforms does YouToo support?", "YouToo is built for YouTube videos and YouTube links. Everyone gets their own playback controls while the party keeps play, pause, and seeking in sync."],
 ];
 
-export default function WelcomePage() {
+export default async function WelcomePage() {
+  const videos = await getVideos();
+  const watchHref = videos[0]?.slug ? `/watch/${encodeURIComponent(videos[0].slug)}` : "/search";
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -70,7 +73,7 @@ export default function WelcomePage() {
     <div className="welcome-page pb-10">
       <WelcomeMode />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <header className="welcome-header"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6"><Link href="/welcome" className="flex items-center gap-2.5" aria-label="YouToo welcome page"><span className="relative inline-flex h-9 w-9 items-center justify-center"><svg viewBox="0 0 40 40" className="h-9 w-9"><path d="M7 8 L27 20 L7 32 Z" fill="var(--brand-2)" opacity=".55" /><path d="M14 8 L34 20 L14 32 Z" fill="var(--brand)" /></svg></span><span className="font-display text-[22px] font-extrabold tracking-tight">You<span style={{ color: "var(--brand)" }}>too</span></span></Link><div className="flex items-center gap-2"><Link href="/parties" className="hidden rounded-full px-3 py-1.5 text-xs font-semibold sm:inline-flex" style={{ color: "var(--ink)" }}>Live parties</Link><Link href="/watch/aurora-from-orbit" className="btn-brand rounded-full px-4 py-2 text-xs">Start watching</Link></div></div></header>
+      <header className="welcome-header"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6"><Link href="/welcome" className="flex items-center gap-2.5" aria-label="YouToo welcome page"><span className="relative inline-flex h-9 w-9 items-center justify-center"><svg viewBox="0 0 40 40" className="h-9 w-9"><path d="M7 8 L27 20 L7 32 Z" fill="var(--brand-2)" opacity=".55" /><path d="M14 8 L34 20 L14 32 Z" fill="var(--brand)" /></svg></span><span className="font-display text-[22px] font-extrabold tracking-tight">You<span style={{ color: "var(--brand)" }}>too</span></span></Link><div className="flex items-center gap-2"><Link href="/parties" className="hidden rounded-full px-3 py-1.5 text-xs font-semibold sm:inline-flex" style={{ color: "var(--ink)" }}>Live parties</Link><Link href={watchHref} className="btn-brand rounded-full px-4 py-2 text-xs">Watch a video</Link></div></div></header>
 
       <section className="welcome-hero relative overflow-hidden rounded-3xl px-5 py-12 sm:px-10 sm:py-16 lg:px-14 lg:py-20">
         <div className="welcome-orb welcome-orb-one" />
@@ -85,7 +88,7 @@ export default function WelcomePage() {
             Create a free room, send one link, and watch the same video with friends while you chat — no app to install, no account needed to start.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <TourLink href="/watch/aurora-from-orbit" className="btn-brand inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm"><Play size={16} fill="currentColor" /> Start watching</TourLink>
+            <TourLink href={watchHref} className="btn-brand inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm"><Play size={16} fill="currentColor" /> Watch a video now</TourLink>
             <Link href="/parties" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>Explore live parties <ArrowRight size={16} /></Link>
           </div>
           <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold" style={{ color: "var(--muted)" }}>
@@ -124,7 +127,7 @@ export default function WelcomePage() {
           <p className="font-mono text-xs uppercase tracking-[0.18em]" style={{ color: "var(--brand)" }}>How to start a YouToo watch party</p>
           <h2 className="mt-3 font-display text-3xl font-bold sm:text-4xl">From &ldquo;want to watch this?&rdquo; to everyone watching in seconds.</h2>
           <p className="mt-4 leading-relaxed" style={{ color: "var(--muted)" }}>No downloads, no browser extensions, and no complicated invite flow. YouToo keeps the setup small so the hangout can be the main thing.</p>
-          <Link href="/watch/aurora-from-orbit" className="mt-6 inline-flex items-center gap-2 text-sm font-bold" style={{ color: "var(--brand)" }}>Try a watch party <ArrowRight size={16} /></Link>
+          <TourLink href={watchHref} className="mt-6 inline-flex items-center gap-2 text-sm font-bold" style={{ color: "var(--brand)" }}>Try a video now <ArrowRight size={16} /></TourLink>
         </div>
       </section>
 
@@ -164,7 +167,7 @@ export default function WelcomePage() {
         <p className="font-mono text-xs uppercase tracking-[0.18em]" style={{ color: "var(--brand)" }}>Your next hangout is one link away</p>
         <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-bold sm:text-5xl">Bring the video. We&apos;ll bring everyone together.</h2>
         <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>Open a room, send the link, and watch YouTube together in perfect sync — free, on any device.</p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3"><TourLink href="/watch/aurora-from-orbit" className="btn-brand rounded-xl px-5 py-3 text-sm">Start watching free</TourLink><Link href="/parties" className="rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>See parties happening now</Link></div>
+        <div className="mt-7 flex flex-wrap justify-center gap-3"><TourLink href={watchHref} className="btn-brand rounded-xl px-5 py-3 text-sm">Try a video now</TourLink><Link href="/parties" className="rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>See parties happening now</Link></div>
       </section>
     </div>
   );

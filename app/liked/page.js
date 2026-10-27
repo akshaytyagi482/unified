@@ -9,7 +9,7 @@ export const metadata = { title: "Liked videos", robots: { index: false } };
 
 export default async function LikedPage() {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session) redirect("/login?next=%2Fliked");
   const liked = await getMyLiked(session.handle);
 
   return (

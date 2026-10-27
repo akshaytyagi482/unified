@@ -10,6 +10,7 @@ import { parseYouTubeId, ytThumb } from "@/lib/youtube";
 import { runtimeUploads } from "@/lib/runtimeStore";
 import { isBanned } from "@/lib/blocks";
 import { createPostHogClient } from "@/lib/posthog";
+import { getYouTubeEmbeddability } from "@/lib/youtubeApi";
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -39,6 +40,11 @@ export async function POST(request) {
   const youtubeId = parseYouTubeId(body.url || body.youtubeId);
   if (!youtubeId) return NextResponse.json({ ok: false, error: "Please paste a valid YouTube link." }, { status: 400 });
 
+  const embedStatus = await getYouTubeEmbeddability(youtubeId);
+  if (embedStatus.available && !embedStatus.embeddable) {
+    return NextResponse.json({ ok: false, error: "This video cannot be played on YouToo because its owner has disabled embedding." }, { status: 422 });
+  }
+
   const title = String(body.title || "").slice(0, 140).trim() || "Untitled video";
   const description = String(body.description || "").slice(0, 2000).trim();
   const category = CATS.includes(body.category) ? body.category : "irl";
@@ -46,6 +52,7 @@ export async function POST(request) {
 
   const record = {
     slug, title, description, category, youtubeId,
+    ...(embedStatus.available ? { embeddable: embedStatus.embeddable } : {}),
     thumbnail: ytThumb(youtubeId),
     channelName: session.name || session.handle,
     channelHandle: session.handle,

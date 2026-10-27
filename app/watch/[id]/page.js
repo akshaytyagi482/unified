@@ -87,7 +87,7 @@ export default async function WatchPage({ params, searchParams }) {
     ],
   };
 
-  if (embed) return <WatchPlayer video={video} initialParty={party} startParty={startParty} startAt={startAt} tab={tab} />;
+  if (embed) return <WatchPlayer video={video} initialParty={party} startParty={startParty} startAt={startAt} tab={tab} nextVideo={upNext[0] || null} />;
 
   return (
     <div className="space-y-8">
@@ -95,7 +95,7 @@ export default async function WatchPage({ params, searchParams }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <WatchPlayer video={video} initialParty={party} startParty={startParty} startAt={startAt} />
+      <WatchPlayer video={video} initialParty={party} startParty={startParty} startAt={startAt} nextVideo={upNext[0] || null} />
 
       <Comments slug={video.slug} />
 

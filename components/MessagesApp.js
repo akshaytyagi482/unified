@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { useSocket } from "@/lib/useSocket";
 import posthog from "posthog-js";
+import { safeNextPath } from "@/lib/safeRedirect";
 
 const EMOJIS = ["😀","😂","😍","🔥","👏","🎬","😭","💯","👀","🙌","🥹","✨"];
 const STICKERS = ["🎉","❤️","😂","👍","🔥","🍿","🚀","🌌"];
@@ -81,7 +82,10 @@ export default function MessagesApp() {
   const loadConvos = useCallback(async (selectFirst = false) => {
     const d = await fetch("/api/messages", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
     if (d.ok) { setConvos(d.conversations || []); if (selectFirst && d.conversations?.[0]) setActiveId(d.conversations[0].id); }
-    else if (d.error === "auth required") window.location.href = "/login";
+    else if (d.error === "auth required") {
+      const next = safeNextPath(`${window.location.pathname}${window.location.search}`, "/messages");
+      window.location.href = `/login?next=${encodeURIComponent(next)}`;
+    }
   }, []);
 
   useEffect(() => { fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((x) => setMe(x?.user || null)); }, []);

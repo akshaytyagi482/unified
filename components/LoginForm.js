@@ -4,6 +4,7 @@ import { Handshake } from "lucide-react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import posthog from "posthog-js";
+import { safeNextPath } from "@/lib/safeRedirect";
 
 // Friendly messages for the ?error=… values the OAuth callback can redirect with.
 const ERRORS = {
@@ -35,9 +36,11 @@ export default function LoginForm() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [invite, setInvite] = useState("");
+  const [nextPath, setNextPath] = useState("/");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    setNextPath(safeNextPath(params.get("next")));
     const code = params.get("error");
     if (code) setErr(ERRORS[code] || "Something went wrong. Please try again.");
     const inv = String(params.get("invite") || "").toLowerCase().replace(/^@/, "").trim();
@@ -74,7 +77,10 @@ export default function LoginForm() {
       posthog.capture(eventName, {
         authentication_method: "handle_password",
       });
-      window.location.href = mode === "signup" ? "/onboarding" : "/";
+      const destination = mode === "signup"
+        ? `/onboarding${nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : ""}`
+        : nextPath;
+      window.location.href = destination;
     } catch {
       setErr("Network error. Please try again.");
       setBusy(false);
@@ -119,7 +125,7 @@ export default function LoginForm() {
         </div>
 
         <a
-          href="/api/auth/google"
+          href={`/api/auth/google?next=${encodeURIComponent(nextPath)}`}
           className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-white py-2.5 text-sm font-semibold text-[#1f1f1f] transition-opacity hover:opacity-90"
         >
           <GoogleMark />

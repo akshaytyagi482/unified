@@ -2,12 +2,12 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Compass, Play, Users } from "lucide-react";
 
 const slides = [
-  { title: <>Watch together.<br /><span>Be together.</span></>, description: "Create synchronized watch parties, chat with friends, and enjoy YouTube together from anywhere.", primary: "Start a Watch Party", primaryHref: "/watch/aurora-from-orbit", secondary: "Browse Videos", secondaryHref: "#recommended", image: "/home/hero-watch-together.png", alt: "Friends watching a movie together at home", icon: Play },
+  { title: <>Watch together.<br /><span>Be together.</span></>, description: "Pick a video and start watching right away. When your friends are ready, turn it into a synchronized watch party.", primary: "Watch a video", primaryHref: "/search", secondary: "Start a Watch Party", secondaryHref: "/parties", image: "/home/hero-watch-together.png", alt: "Friends watching a movie together at home", icon: Play },
   { title: <>Every video is better <span>together.</span></>, description: "Invite friends, chat while watching, react to moments together, and never watch alone again.", primary: "Invite Friends", primaryHref: "/friends", secondary: "Learn More", secondaryHref: "/welcome", image: "/home/hero-remote-together.png", alt: "Friends in separate homes watching the same video", icon: Users },
   { title: <>Find your <span>community.</span></>, description: "Join communities built around football, anime, gaming, movies, music, and discover people who love what you love.", primary: "Explore Communities", primaryHref: "/communities", secondary: "Browse Communities", secondaryHref: "/communities", image: "/home/hero-community.png", alt: "Communities enjoying football, anime, gaming, and movies together", icon: Compass },
 ];
 
-export default function HomeHero({ startHref = "/search" }) {
+export default function HomeHero({ startHref = "/search", partyHref = "/parties" }) {
   return (
     <section className="home-hero hidden lg:block" aria-roledescription="carousel" aria-label="Explore YouToo">
       {slides.map((slide, index) => (
@@ -36,6 +36,7 @@ export default function HomeHero({ startHref = "/search" }) {
           const previous = (index + slides.length - 1) % slides.length;
           const next = (index + 1) % slides.length;
           const primaryHref = index === 0 ? startHref : slide.primaryHref;
+          const secondaryHref = index === 0 ? partyHref : slide.secondaryHref;
 
           return (
             <li className="home-hero-slide" key={slide.image} aria-label={`Slide ${index + 1} of ${slides.length}`}>
@@ -47,7 +48,7 @@ export default function HomeHero({ startHref = "/search" }) {
                   <Link href={primaryHref} className="home-hero-primary">
                     <Icon size={18} aria-hidden />{slide.primary}
                   </Link>
-                  <Link href={slide.secondaryHref} className="home-hero-secondary">{slide.secondary}</Link>
+                  <Link href={secondaryHref} className="home-hero-secondary">{slide.secondary}</Link>
                 </div>
               </div>
 

@@ -14,7 +14,7 @@ function progressPct(h) {
 
 export default async function HistoryPage() {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session) redirect("/login?next=%2Fhistory");
   const history = await getRecentlyWatched(session.handle, 50);
 
   return (

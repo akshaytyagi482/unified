@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useSocket } from "@/lib/useSocket";
+import { useRealtimeStatus, useSocket } from "@/lib/useSocket";
 import { CircleHelp, MessageSquare, Palette, User, Users } from "lucide-react";
 import posthog from "posthog-js";
 
@@ -32,6 +32,7 @@ function Logo() {
 export default function Nav() {
   const router = useRouter();
   const socket = useSocket();
+  const realtimeStatus = useRealtimeStatus();
   const [me, setMe] = useState(undefined);
   const [q, setQ] = useState("");
   const [notifs, setNotifs] = useState({ items: [], unread: 0 });
@@ -188,6 +189,11 @@ export default function Nav() {
             </>
           ) : (
             <Link href="/login" className="btn-brand inline-flex items-center rounded-full px-4 py-1.5 text-xs font-bold">Sign in</Link>
+          )}
+          {(realtimeStatus === "offline" || realtimeStatus === "reconnecting") && (
+            <span role="status" aria-live="polite" className="hidden max-w-40 items-center rounded-full px-2.5 py-1.5 text-[10px] font-medium sm:inline-flex" style={{ background: "var(--panel-2)", border: "1px solid var(--line-2)", color: "var(--muted)" }}>
+              Live features reconnecting
+            </span>
           )}
         </div>
       </div>

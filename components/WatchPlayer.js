@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useSocket } from "@/lib/useSocket";
+import { useRealtimeStatus, useSocket } from "@/lib/useSocket";
 import { WebcamStageProvider, useWebcamStage, Tile } from "@/components/WebcamStageContext";
 import { parseYouTubeId, ytThumb } from "@/lib/youtube";
 import { PartyPopper, ThumbsUp, ThumbsDown, Share2, Play, Hand, Check, ChevronUp, ChevronDown, RectangleHorizontal, MessageSquare, ListMusic, Users, PanelRightOpen, PanelRightClose } from "lucide-react";
@@ -108,8 +108,9 @@ function WebcamStrip() {
   );
 }
 
-export default function WatchPlayer({ video, initialParty = "", startParty = false, startAt = 0, tab = "chat" }) {
+export default function WatchPlayer({ video, initialParty = "", startParty = false, startAt = 0, tab = "chat", nextVideo = null }) {
   const socket = useSocket();
+  const realtimeStatus = useRealtimeStatus();
   const sharedParty = String(initialParty || "").trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
   const partyId = sharedParty || video.slug;
   const containerRef = useRef(null);
@@ -137,6 +138,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
   const [partyCreating, setPartyCreating] = useState(false);
   const [ready, setReady] = useState(false);
   const [playerError, setPlayerError] = useState("");
+  const [playerAttempt, setPlayerAttempt] = useState(0);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(video.durationSeconds || 0);
@@ -271,8 +273,13 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
   }, [sharedParty]);
   useEffect(() => {
     if (!startParty || sharedParty || !authChecked || !ready || startPartyHandled.current) return;
+    if (!socket && (realtimeStatus === "idle" || realtimeStatus === "connecting")) return;
     startPartyHandled.current = true;
     const startFromHome = async () => {
+      if (!socket) {
+        setCopyNote("Live watch parties are temporarily unavailable. You can still watch this video.");
+        return;
+      }
       if (!(await canStartParty())) return;
       try {
         const url = new URL(window.location.href);
@@ -282,7 +289,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
       beginParty("home_hero");
     };
     startFromHome();
-  }, [startParty, sharedParty, partyId, authChecked, ready, me?.handle, isPublic, video.youtubeId, playerError]);
+  }, [startParty, sharedParty, partyId, authChecked, ready, me?.handle, isPublic, video.youtubeId, playerError, socket, realtimeStatus]);
 
   // Broadcast what I'm watching — party or not — so friends see the video
   // (not just "online") and can jump in. Opt-out via the shareWatching toggle.
@@ -337,10 +344,17 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
   }, [video.channelId]);
 
   useEffect(() => {
-    let poll, cancelled = false;
+    let poll, cancelled = false, readinessTimer;
     setReady(false);
     setPlayerError("");
     setAutoplayBlocked(false);
+    readinessTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      const message = "The player did not start. Your connection or a content blocker may be preventing YouTube from loading.";
+      setReady(true);
+      setPlayerError(message);
+      posthog.capture("video_player_error", { video_id: video.youtubeId, error_code: "player_ready_timeout", source: "iframe_api" });
+    }, 12000);
     loadYT().then((YT) => {
       if (cancelled || !YT || !containerRef.current) return;
       const player = new YT.Player(containerRef.current, {
@@ -351,7 +365,9 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
         playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 1, autoplay: 1, mute: 1, origin: window.location.origin, ...(startAt > 0 && !sharedParty ? { start: Math.floor(startAt) } : {}) },
         events: {
           onReady: () => {
+            clearTimeout(readinessTimer);
             setReady(true);
+            setPlayerError("");
             const d = player.getDuration && player.getDuration(); if (d) setDur(d);
             // Muted autoplay is permitted by more browsers; sound can be enabled
             // by the viewer with the player's controls after playback begins.
@@ -359,6 +375,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
           },
           onAutoplayBlocked: () => setAutoplayBlocked(true),
           onError: (event) => {
+            clearTimeout(readinessTimer);
             const messages = {
               2: "This video link is invalid.",
               5: "YouTube could not play this video in the embedded player.",
@@ -367,7 +384,9 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
               150: "The video owner does not allow playback on other websites.",
               153: "YouTube could not verify this embedded player. Try opening the video on YouTube.",
             };
-            setPlayerError(messages[event.data] || "YouTube could not load this video.");
+            const message = messages[event.data] || "YouTube could not load this video. Your network or a content blocker may be interfering.";
+            setPlayerError(message);
+            posthog.capture("video_player_error", { video_id: video.youtubeId, error_code: String(event.data ?? "unknown"), source: "youtube_iframe" });
             if (partyOpenRef.current) {
               socketRef.current?.emit("party:leave", { partyId, abandonHost: true });
               setPartyOpen(false);
@@ -436,12 +455,14 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
       }, 350);
     }).catch(() => {
       if (!cancelled) {
+        clearTimeout(readinessTimer);
         setReady(true);
-        setPlayerError("YouTube's player could not load. Check your connection or content blocker, then reload the page.");
+        setPlayerError("YouTube's player could not load. Your connection or a content blocker may be blocking it.");
+        posthog.capture("video_player_error", { video_id: video.youtubeId, error_code: "iframe_api_load_failed", source: "iframe_api" });
       }
     });
     return () => {
-      cancelled = true; if (poll) clearInterval(poll);
+      cancelled = true; clearTimeout(readinessTimer); if (poll) clearInterval(poll);
       if (watchedRef.current >= 5 && meRef.current?.handle && navigator.sendBeacon) {
         try {
           const p = playerRef.current;
@@ -454,7 +475,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
       const p = playerRef.current; try { p && p.destroy && p.destroy(); } catch {} playerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [video.youtubeId]);
+  }, [video.youtubeId, playerAttempt]);
 
   function emitAnchor(isPlaying) {
     const p = playerRef.current; if (!partyOpenRef.current || !isHostRef.current || !p || !socket || applyingRemote.current) return;
@@ -605,6 +626,10 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
   const partyUrl = () => `${window.location.origin}/watch/${video.slug}?party=${encodeURIComponent(partyId)}`;
   const canStartParty = async () => {
     if (playerError) return false;
+    if (!socket) {
+      setCopyNote("Live watch parties are temporarily unavailable. You can still watch this video.");
+      return false;
+    }
     setPartyCreating(true);
     try {
       const response = await fetch(`/api/videos/embeddability?videoId=${encodeURIComponent(video.youtubeId)}`, { credentials: "same-origin" });
@@ -751,13 +776,24 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
           <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>Want a profile, friends, and saved history? <Link href="/login" style={{ color: "var(--brand)" }}>Sign in</Link>.</p>
         </div>
       </div>}
+      {(realtimeStatus === "offline" || realtimeStatus === "reconnecting") && <div role="status" aria-live="polite" className="mb-4 rounded-xl px-4 py-3 text-sm" style={{ background: "var(--panel-2)", border: "1px solid var(--line-2)", color: "var(--muted)" }}>
+        Live features are temporarily unavailable. Video playback still works; parties, chat, and presence will return when the realtime service reconnects.
+      </div>}
       <div className={`grid gap-6 ${partyOpen && !theater ? (partyPanelOpen ? "lg:grid-cols-[minmax(0,1fr)_360px]" : "lg:grid-cols-[minmax(0,1fr)_52px]") : ""}`}>
         <div>
           <div className="relative overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid var(--line-2)" }}>
             <div className="aspect-video w-full" style={{ filter: FILTERS[filter] }}><div ref={containerRef} className="h-full w-full" /></div>
             {playerError ? (
               <div className="absolute inset-0 grid place-items-center bg-black/80 p-5 text-center text-sm" style={{ color: "var(--muted)" }}>
-                <div><p>{playerError}</p><a className="mt-3 inline-block underline" href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.youtubeId)}`} target="_blank" rel="noreferrer">Open on YouTube</a></div>
+                <div>
+                  <p role="alert">{playerError}</p>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <button onClick={() => { setPlayerError(""); setReady(false); setPlayerAttempt((attempt) => attempt + 1); }} className="btn-brand rounded-lg px-3 py-2 text-xs font-semibold">Try again</button>
+                    <a className="rounded-lg px-3 py-2 text-xs font-semibold underline" href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.youtubeId)}`} target="_blank" rel="noreferrer">Watch on YouTube</a>
+                    {nextVideo?.slug && <Link href={`/watch/${encodeURIComponent(nextVideo.slug)}`} className="rounded-lg px-3 py-2 text-xs font-semibold underline">Play next: {nextVideo.title || "Next video"}</Link>}
+                    <Link href="/search" prefetch={false} className="rounded-lg px-3 py-2 text-xs font-semibold underline">Find another video</Link>
+                  </div>
+                </div>
               </div>
             ) : !ready ? (
               <div className="absolute inset-0 grid place-items-center text-sm" style={{ color: "var(--muted)" }}>Loading player...</div>
@@ -830,7 +866,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
                   {friendsOnline.length > 4 && <span className="grid h-8 w-8 place-items-center rounded-full text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)", border: "2px solid var(--bg)" }}>+{friendsOnline.length - 4}</span>}
                 </span>
               )}
-              <button onClick={startPartyFromVideo} disabled={!ready || partyCreating || Boolean(playerError)} className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"><span className="inline-flex items-center gap-2"><PartyPopper size={16} aria-hidden /> {partyCreating ? "Checking video…" : "Start Party"}</span></button>
+          <button onClick={startPartyFromVideo} disabled={!ready || partyCreating || Boolean(playerError) || !socket} className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"><span className="inline-flex items-center gap-2"><PartyPopper size={16} aria-hidden /> {partyCreating ? "Checking video…" : !socket && (realtimeStatus === "offline" || realtimeStatus === "reconnecting") ? "Live rooms offline" : !socket && realtimeStatus === "disabled" ? "Live rooms unavailable" : !socket ? "Connecting…" : "Start Party"}</span></button>
             </div>
           </div>
         )}
@@ -958,7 +994,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
           {convos.length > 0 && <div className="mt-2 space-y-1">{convos.slice(0, 4).map((c) => <button key={c.id} onClick={() => sendInvite(c.id)} className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px]" style={{ background: "var(--panel-3)", color: "var(--ink)" }}>Send to {c.title}</button>)}</div>}
           </>}
           {copyNote && <div className="mt-2 break-all text-[10px]" style={{ color: "var(--brand)" }}>{copyNote}</div>}
-          <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : "local mode - run `npm run socket` for real sync"}</div>
+          <div className="mt-2 font-mono text-[10px]" style={{ color: connected ? "var(--brand)" : "var(--muted)" }}>{connected ? "live sync connected" : realtimeStatus === "offline" || realtimeStatus === "reconnecting" ? "realtime service unavailable — reconnecting" : realtimeStatus === "disabled" ? "realtime service is not configured" : "connecting to realtime service…"}</div>
         </div>}
 
         {partyTab === "playlist" && <div className="card p-4">

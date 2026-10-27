@@ -28,7 +28,7 @@ function fmt(n) {
 
 export default async function SubscriptionsPage() {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session) redirect("/login?next=%2Fsubscriptions");
   const [subs, feed] = await Promise.all([
     getSubs(session.handle),
     getSubscriptionFeed(session.handle, { channels: 6, perChannel: 4 }),

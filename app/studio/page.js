@@ -26,7 +26,7 @@ function Metric({ label, value, delta }) {
 
 export default async function StudioPage() {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session) redirect("/login?next=%2Fstudio");
   const handle = session.handle;
 
   const [bounties, videos, creator] = await Promise.all([getBounties(), getVideos(), getUserByHandle(handle)]);

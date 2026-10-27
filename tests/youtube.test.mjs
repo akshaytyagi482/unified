@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseYouTubeId, ytEmbedUrl } from "../lib/youtube.js";
-import { getYouTubeEmbeddability } from "../lib/youtubeApi.js";
+import { filterEmbeddableVideos, getYouTubeEmbeddability } from "../lib/youtubeApi.js";
 
 const ID = "dQw4w9WgXcQ";
 
@@ -55,5 +55,22 @@ describe("YouTube embed availability", () => {
   it("allows the caller to fall back when no API key is configured", async () => {
     delete process.env.YOUTUBE_API_KEY;
     await expect(getYouTubeEmbeddability("Abc12345678")).resolves.toEqual({ available: false, embeddable: null });
+  });
+
+  it("filters known non-embeddable videos in one batched status check", async () => {
+    process.env.YOUTUBE_API_KEY = "test-key";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [
+      { id: "aBc12345678", status: { embeddable: true } },
+      { id: "zYx98765432", status: { embeddable: false } },
+    ] }), { status: 200 })));
+    const videos = [
+      { slug: "aBc12345678", youtubeId: "aBc12345678", title: "Playable" },
+      { slug: "zYx98765432", youtubeId: "zYx98765432", title: "Restricted" },
+    ];
+
+    await expect(filterEmbeddableVideos(videos)).resolves.toEqual([
+      { ...videos[0], embeddable: true },
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
