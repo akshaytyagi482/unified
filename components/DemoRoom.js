@@ -1,0 +1,130 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowUpRight, Check, Clapperboard, Heart, MessageCircle, Music2, PartyPopper, Play, Radio, Send, Sparkles, Users, X } from "lucide-react";
+
+const VIDEO_ID = "B9synWjqBn8"; // Travis Scott — FE!N (official YouTube video)
+const FRIENDS = [
+  { name: "Maya", handle: "mayamakes", color: "#b96bff", note: "sent a 🔥" },
+  { name: "Leo", handle: "leomar", color: "#3ccab1", note: "is watching" },
+  { name: "Sam", handle: "sam.wav", color: "#ff8e72", note: "sent a 💯" },
+  { name: "Nina", handle: "ninacreates", color: "#6f9dff", note: "is watching" },
+];
+const START_MESSAGES = [
+  { name: "Maya", text: "okay this goes SO hard 🔥", at: "now", color: "#b96bff" },
+  { name: "Leo", text: "the beat drop in 3…", at: "now", color: "#3ccab1" },
+  { name: "Sam", text: "rewind that part after this", at: "now", color: "#ff8e72" },
+];
+const ARRIVALS = [
+  { name: "Nina", text: "joined the room", color: "#6f9dff" },
+  { name: "Maya", text: "sent 🔥 to the moment", color: "#b96bff" },
+  { name: "Leo", text: "added a song to the queue", color: "#3ccab1" },
+  { name: "Sam", text: "sent 💯 to the moment", color: "#ff8e72" },
+];
+
+export default function DemoRoom() {
+  const [messages, setMessages] = useState(START_MESSAGES);
+  const [draft, setDraft] = useState("");
+  const [typing, setTyping] = useState(false);
+  const [reaction, setReaction] = useState(null);
+  const [tab, setTab] = useState("chat");
+  const [watchers, setWatchers] = useState(4);
+  const chatRef = useRef(null);
+  const arrivalRef = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const arrival = ARRIVALS[arrivalRef.current++ % ARRIVALS.length];
+      setTyping(true);
+      window.setTimeout(() => {
+        setTyping(false);
+        setMessages((current) => [...current.slice(-18), { ...arrival, at: "now", system: true }]);
+        if (arrival.text.includes("joined")) setWatchers((n) => Math.min(6, n + 1));
+        if (arrival.text.includes("🔥")) popReaction("🔥");
+        if (arrival.text.includes("💯")) popReaction("💯");
+      }, 1200);
+    }, 8500);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
+  }, [messages]);
+
+  function popReaction(emoji) {
+    setReaction({ emoji, id: Date.now() + Math.random() });
+    window.setTimeout(() => setReaction(null), 1500);
+  }
+
+  function sendMessage(event) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+    setMessages((current) => [...current.slice(-18), { name: "You", text, at: "now", color: "var(--brand)", self: true }]);
+    setDraft("");
+  }
+
+  return (
+    <div className="demo-room-page">
+      <div className="demo-room-topline">
+        <Link href="/welcome" className="demo-back"><ArrowLeft size={15} /> Back to tour</Link>
+        <div className="demo-is-demo"><span /> Interactive demo room <span className="demo-demo-tag">DEMO</span></div>
+        <Link href="/login" className="demo-account-link">Make it yours <ArrowUpRight size={14} /></Link>
+      </div>
+
+      <div className="demo-room-heading">
+        <div><div className="demo-eyebrow"><Sparkles size={14} /> THE YOU TOO EXPERIENCE</div><h1>It&apos;s better when everyone&apos;s here.</h1><p>Look around, try the chat and reactions. This room is just a demo — nothing is posted to a real account.</p></div>
+        <div className="demo-watchers"><div className="demo-avatar-stack">{FRIENDS.slice(0, Math.min(watchers, 4)).map((friend) => <span key={friend.handle} style={{ background: friend.color }}>{friend.name[0]}</span>)}</div><div><strong>{watchers} friends</strong><small>watching together <i /></small></div></div>
+      </div>
+
+      <div className="demo-room-layout">
+        <main className="demo-room-main">
+          <div className="demo-video-frame">
+            <iframe src={`https://www.youtube-nocookie.com/embed/${VIDEO_ID}?autoplay=1&mute=1&playsinline=1&controls=1&rel=0`} title="Travis Scott — FE!N (demo-room video)" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+            {reaction && <div key={reaction.id} className="demo-floating-reaction" aria-live="polite">{reaction.emoji}</div>}
+            <div className="demo-video-label"><span><Radio size={12} /> WATCH PARTY</span><span>Synced together</span></div>
+          </div>
+          <div className="demo-now-playing">
+            <div className="demo-track-icon"><Music2 size={20} /></div>
+            <div className="demo-track-copy"><strong>FE!N (feat. Playboi Carti)</strong><span>Travis Scott · UTOPIA</span></div>
+            <div className="demo-track-status"><span /> ROOM IS LIVE</div>
+          </div>
+
+          <div className="demo-reaction-row" aria-label="Send a demo reaction">
+            <span>React to the moment</span>
+            {["🔥", "😍", "😂", "👏", "💯", "👀"].map((emoji) => <button key={emoji} onClick={() => popReaction(emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}
+          </div>
+
+          <div className="demo-people-card">
+            <div className="demo-card-heading"><div><Users size={17} /><strong>Your people are here</strong></div><span>{watchers} watching</span></div>
+            <div className="demo-friend-grid">{FRIENDS.slice(0, Math.min(watchers, FRIENDS.length)).map((friend) => <div key={friend.handle} className="demo-friend"><span className="demo-friend-avatar" style={{ background: friend.color }}>{friend.name[0]}</span><span><b>{friend.name}</b><small>{friend.note}</small></span><i /></div>)}</div>
+          </div>
+
+          <div className="demo-feature-strip"><div><MessageCircle size={16} /><span><b>In-the-moment chat</b><small>Talk without leaving the video</small></span></div><div><Heart size={16} /><span><b>Timestamp reactions</b><small>React to the exact moment</small></span></div><div><Clapperboard size={16} /><span><b>Shared queue</b><small>Pick what your group watches next</small></span></div></div>
+        </main>
+
+        <aside className="demo-chat-panel">
+          <div className="demo-chat-header"><div><div className="demo-room-name">FRIDAY NIGHT ROOM <span>PUBLIC DEMO</span></div><strong>Watch party chat</strong></div><div className="demo-online-count"><i /> {watchers}</div></div>
+          <div className="demo-chat-tabs"><button className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>Chat</button><button className={tab === "people" ? "active" : ""} onClick={() => setTab("people")}>People <span>{watchers}</span></button><button className={tab === "queue" ? "active" : ""} onClick={() => setTab("queue")}>Up next</button></div>
+          {tab === "chat" ? <>
+            <div className="demo-chat-messages" ref={chatRef} aria-live="polite">
+              <div className="demo-chat-system"><span>✦</span> You entered the demo room</div>
+              {messages.map((message, index) => message.system
+                ? <div key={`${message.name}-${index}`} className="demo-chat-system"><span>✦</span> <b style={{ color: message.color }}>{message.name}</b> {message.text}</div>
+                : <div key={`${message.name}-${index}`} className={`demo-chat-message ${message.self ? "self" : ""}`}><span className="demo-chat-avatar" style={{ background: message.color }}>{message.name[0]}</span><div><div className="demo-chat-meta"><b>{message.name}</b><time>{message.at}</time></div><p>{message.text}</p></div></div>)}
+              {typing && <div className="demo-typing"><span /> Maya is typing…</div>}
+            </div>
+            <div className="demo-chat-reactions">{["🔥", "😂", "💯", "👏"].map((emoji) => <button key={emoji} onClick={() => popReaction(emoji)}>{emoji}</button>)}</div>
+            <form className="demo-chat-composer" onSubmit={sendMessage}><input aria-label="Try sending a demo chat message" placeholder="Say something…" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={240} /><button aria-label="Send demo message" type="submit" disabled={!draft.trim()}><Send size={16} /></button></form>
+            <p className="demo-chat-note"><Check size={12} /> Demo messages stay in this browser session.</p>
+          </> : tab === "people" ? <div className="demo-tab-content"><p className="demo-tab-intro">Your friends are watching this moment with you.</p>{FRIENDS.slice(0, Math.min(watchers, FRIENDS.length)).map((friend) => <div key={friend.handle} className="demo-friend demo-friend-list"><span className="demo-friend-avatar" style={{ background: friend.color }}>{friend.name[0]}</span><span><b>{friend.name}</b><small>@{friend.handle}</small></span><i /></div>)}<div className="demo-simulation-note">These are example friends in the demo, not real YouToo users.</div></div> : <div className="demo-tab-content"><p className="demo-tab-intro">Your group picks what plays next.</p><div className="demo-queue-item"><span className="demo-queue-thumb">🎵</span><span><b>Night drive playlist</b><small>Added by Leo · Up next</small></span><span>1</span></div><div className="demo-queue-item"><span className="demo-queue-thumb">🌌</span><span><b>After-hours visuals</b><small>Added by Maya · #2</small></span><span>2</span></div><div className="demo-queue-hint">In a real party, everyone can suggest videos and the host keeps the queue moving.</div></div>}
+          <div className="demo-chat-footer"><Users size={14} /><span>Friends can join on any device with one link.</span></div>
+        </aside>
+      </div>
+
+      <section className="demo-next-steps"><div><div className="demo-eyebrow"><PartyPopper size={14} /> YOUR TURN</div><h2>That&apos;s the feeling. Bring your friends in.</h2><p>Start a real room, share the link, and watch together. Your friends can join with just a nickname.</p></div><div className="demo-next-actions"><Link href="/search?q=FE%21N" className="btn-brand">Find a video &amp; start a party <Play size={15} /></Link><Link href="/communities" className="demo-secondary-link">Explore communities <ArrowUpRight size={14} /></Link></div></section>
+      <p className="demo-disclaimer"><X size={12} /> Simulated people, chat, reactions and viewer counts. The embedded video is served by YouTube; autoplay may start muted or require a tap depending on your browser.</p>
+    </div>
+  );
+}

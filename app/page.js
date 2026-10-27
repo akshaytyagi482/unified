@@ -66,7 +66,7 @@ export default async function HomePage({ searchParams }) {
         </p>
         <div className="ml-auto flex shrink-0 flex-wrap gap-2">
           <Link href={watchNowHref} className="btn-brand rounded-xl px-4 py-2 text-sm">Watch a video</Link>
-          <Link href="/welcome" className="rounded-xl px-4 py-2 text-sm font-semibold" style={{ border: "1px solid var(--line-2)" }}>Take the tour</Link>
+          <Link href="/demo-room" className="rounded-xl px-4 py-2 text-sm font-semibold" style={{ border: "1px solid var(--line-2)" }}>Try the demo room</Link>
         </div>
       </section>
 
