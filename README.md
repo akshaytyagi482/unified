@@ -106,6 +106,8 @@ See `.env.example`. Summary:
 | Feedback email | `FEEDBACK_TO`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | feedback logs to console instead of emailing |
 | Realtime | `NEXT_PUBLIC_SOCKET_URL`, `SOCKET_PORT`, `REDIS_URL` | single-instance in-memory realtime + rate limiting |
 
+The live public-party directory needs `REDIS_URL` configured on both the Next.js app and the Socket.IO service, pointing to the same Redis database. The realtime `/health` endpoint reports whether Redis-backed party discovery is ready; without it, the app now reports discovery as unavailable instead of showing a misleading empty directory.
+
 For Google: create an OAuth 2.0 client in Google Cloud Console and set the redirect URI to
 `<NEXT_PUBLIC_SITE_URL>/api/auth/google/callback`.
 

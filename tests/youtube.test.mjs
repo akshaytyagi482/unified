@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseYouTubeId, ytEmbedUrl } from "../lib/youtube.js";
+import { getYouTubeEmbeddability } from "../lib/youtubeApi.js";
 
 const ID = "dQw4w9WgXcQ";
 
@@ -33,5 +34,26 @@ describe("parseYouTubeId", () => {
 
   it("reconstructs the embed URL itself", () => {
     expect(ytEmbedUrl(ID)).toBe(`https://www.youtube.com/embed/${ID}`);
+  });
+});
+
+describe("YouTube embed availability", () => {
+  const originalApiKey = process.env.YOUTUBE_API_KEY;
+  afterEach(() => {
+    if (originalApiKey === undefined) delete process.env.YOUTUBE_API_KEY;
+    else process.env.YOUTUBE_API_KEY = originalApiKey;
+    vi.unstubAllGlobals();
+  });
+
+  it("reports an explicit non-embeddable status from the Data API", async () => {
+    process.env.YOUTUBE_API_KEY = "test-key";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [{ status: { embeddable: false } }] }), { status: 200 })));
+
+    await expect(getYouTubeEmbeddability("xYz12345678")).resolves.toEqual({ available: true, embeddable: false });
+  });
+
+  it("allows the caller to fall back when no API key is configured", async () => {
+    delete process.env.YOUTUBE_API_KEY;
+    await expect(getYouTubeEmbeddability("Abc12345678")).resolves.toEqual({ available: false, embeddable: null });
   });
 });

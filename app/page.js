@@ -36,10 +36,9 @@ export default async function HomePage({ searchParams }) {
   // rail useful and label that state instead of presenting an empty filter.
   const categoryFallback = Boolean(activeCat && exactCategoryVideos.length === 0);
   const filtered = categoryFallback ? videos : exactCategoryVideos;
-  const spotlight = friendsWatching.length ? friendsWatching : videos.slice(0, 4);
-  const spotlightTitle = friendsWatching.length ? "Watching now with friends" : "Popular on YouToo";
-  const startWatchHref = spotlight[0]?.slug
-    ? `/watch/${encodeURIComponent(spotlight[0].slug)}?startParty=1`
+  const spotlight = friendsWatching;
+  const startWatchHref = videos[0]?.slug
+    ? `/watch/${encodeURIComponent(videos[0].slug)}?startParty=1`
     : "/search";
 
   return (
@@ -142,13 +141,13 @@ export default async function HomePage({ searchParams }) {
       )}
 
       {/* Watching now with friends — real presence, honest fallback */}
-      <section>
+      {friendsWatching.length > 0 && <section>
         <div className="mb-3 flex items-center gap-2">
-          {friendsWatching.length > 0 && <span className="presence-dot presence-watching" />}
-          <h2 className="font-display text-lg font-bold">{spotlightTitle}</h2>
+          <span className="presence-dot presence-watching" />
+          <h2 className="font-display text-lg font-bold">Watching now with friends</h2>
         </div>
-        {spotlight.length ? <VideoGrid videos={spotlight} /> : <EmptyVideos />}
-      </section>
+        <VideoGrid videos={spotlight} />
+      </section>}
 
       {/* Continue watching — resumes where you left off */}
       {recentlyWatched.length > 0 && (

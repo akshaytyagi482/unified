@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PartyPopper } from "lucide-react";
-import { listPublicParties } from "@/lib/redis";
+import { getPublicPartyListing } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -11,7 +11,7 @@ export const metadata = {
 };
 
 export default async function PartiesPage() {
-  const parties = await listPublicParties({ limit: 24 });
+  const { available, parties } = await getPublicPartyListing({ limit: 24 });
 
   return (
     <div className="space-y-5">
@@ -22,7 +22,13 @@ export default async function PartiesPage() {
         </p>
       </div>
 
-      {parties.length === 0 ? (
+      {!available ? (
+        <div role="status" className="rounded-xl px-4 py-10 text-center text-sm" style={{ border: "1px solid var(--line)", color: "var(--muted)" }}>
+          <div className="flex justify-center" style={{ color: "var(--amber)" }}><PartyPopper size={32} aria-hidden /></div>
+          <p className="mt-2">Live party discovery is temporarily unavailable.</p>
+          <p className="mt-1">Your party may still be running. Please try again shortly.</p>
+        </div>
+      ) : parties.length === 0 ? (
         <div className="rounded-xl px-4 py-10 text-center text-sm" style={{ border: "1px solid var(--line)", color: "var(--muted)" }}>
           <div className="flex justify-center" style={{ color: "var(--brand)" }}><PartyPopper size={32} aria-hidden /></div>
           <p className="mt-2">No public parties right now.</p>

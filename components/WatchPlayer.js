@@ -117,7 +117,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
   const applyingRemote = useRef(false);
   const lastAnchor = useRef(0);
   const playingRef = useRef(false);
-  const partyOpenRef = useRef(Boolean(sharedParty || startParty));
+  const partyOpenRef = useRef(Boolean(sharedParty));
   const joinTs = useRef(null);
   const lastSyncTs = useRef(0);
   const lastRosterCount = useRef(0);
@@ -132,7 +132,9 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
   const [partyTab, setPartyTab] = useState(tab);
   const [partyPanelOpen, setPartyPanelOpen] = useState(true);
   useEffect(() => { setPartyTab(tab); }, [tab]);
-  const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty || startParty));
+  const [partyOpen, setPartyOpen] = useState(Boolean(sharedParty));
+  const [showInvitePrompt, setShowInvitePrompt] = useState(false);
+  const [partyCreating, setPartyCreating] = useState(false);
   const [ready, setReady] = useState(false);
   const [playerError, setPlayerError] = useState("");
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
@@ -268,17 +270,19 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
     }
   }, [sharedParty]);
   useEffect(() => {
-    if (!startParty || sharedParty || !authChecked || startPartyHandled.current) return;
+    if (!startParty || sharedParty || !authChecked || !ready || startPartyHandled.current) return;
     startPartyHandled.current = true;
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("startParty");
-      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-    } catch {}
-    joinTs.current = Date.now();
-    posthog.capture("watch_party_created", { partyId, isPublic, participantCount: 1, source: "home_hero", authenticated: Boolean(me?.handle), device: getDevice() });
-    if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {});
-  }, [startParty, sharedParty, partyId, authChecked, me?.handle, isPublic]);
+    const startFromHome = async () => {
+      if (!(await canStartParty())) return;
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("startParty");
+        window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      } catch {}
+      beginParty("home_hero");
+    };
+    startFromHome();
+  }, [startParty, sharedParty, partyId, authChecked, ready, me?.handle, isPublic, video.youtubeId, playerError]);
 
   // Broadcast what I'm watching — party or not — so friends see the video
   // (not just "online") and can jump in. Opt-out via the shareWatching toggle.
@@ -308,6 +312,12 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
     partyOpenRef.current = partyOpen;
     if (!partyOpen) { setConnected(false); setMembers(1); setRoster([]); setHostHandle(""); setChat([]); setQueue([]); setNowPlaying(null); setSuggestions([]); }
   }, [partyOpen]);
+  useEffect(() => {
+    if (!partyOpen || !socket) return;
+    const heartbeat = () => { if (isHostRef.current) socket.emit("party:heartbeat", { partyId }); };
+    const timer = setInterval(heartbeat, 30_000);
+    return () => clearInterval(timer);
+  }, [partyOpen, socket, partyId]);
   useEffect(() => {
     if (!me) return;
     fetch("/api/playlists", { credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d.ok) setPlaylists(d.playlists || []); }).catch(() => {});
@@ -358,6 +368,12 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
               153: "YouTube could not verify this embedded player. Try opening the video on YouTube.",
             };
             setPlayerError(messages[event.data] || "YouTube could not load this video.");
+            if (partyOpenRef.current) {
+              socketRef.current?.emit("party:leave", { partyId, abandonHost: true });
+              setPartyOpen(false);
+              setShowInvitePrompt(false);
+              endPartySession();
+            }
           },
           onStateChange: (e) => {
             const S = window.YT.PlayerState;
@@ -587,6 +603,38 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
     setTimeout(() => setCopyNote(""), 2500);
   };
   const partyUrl = () => `${window.location.origin}/watch/${video.slug}?party=${encodeURIComponent(partyId)}`;
+  const canStartParty = async () => {
+    if (playerError) return false;
+    setPartyCreating(true);
+    try {
+      const response = await fetch(`/api/videos/embeddability?videoId=${encodeURIComponent(video.youtubeId)}`, { credentials: "same-origin" });
+      const result = await response.json().catch(() => ({}));
+      if (result.available && !result.embeddable) {
+        setPlayerError("This video cannot be embedded, so a watch party cannot be started. Open it on YouTube instead.");
+        return false;
+      }
+    } catch {
+      // If the optional API check is unavailable, YouTube player errors still
+      // stop the party and explain why it cannot be played here.
+    } finally {
+      setPartyCreating(false);
+    }
+    return true;
+  };
+  const beginParty = (source = "watch_page") => {
+    if (partyOpen) return;
+    joinTs.current = Date.now();
+    setPartyTab("people");
+    setPartyPanelOpen(true);
+    setPartyOpen(true);
+    setShowInvitePrompt(true);
+    posthog.capture("watch_party_created", { partyId, isPublic, participantCount: 1, source, authenticated: Boolean(me?.handle), device: getDevice() });
+    if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {});
+  };
+  const startPartyFromVideo = async () => {
+    if (partyCreating || !(await canStartParty())) return;
+    beginParty("watch_page");
+  };
   const sendInvite = async (threadId) => {
     const d = await fetch("/api/messages/" + threadId, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ body: `Join my watch party: ${partyUrl()}` }) }).then((r) => r.json()).catch(() => ({}));
     if (d.ok && d.line && socket) socket.emit("dm:message", { thread: threadId, line: d.line, memberHandles: d.memberHandles || [] });
@@ -680,6 +728,20 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
 
   return (
       <WebcamStageProvider socket={socket} partyId={partyId} connected={connected} isEmbed={isEmbed}>
+      {showInvitePrompt && partyOpen && !sharedParty && <div className="fixed inset-0 z-[75] grid place-items-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="party-invite-title">
+        <div className="w-full max-w-md rounded-2xl p-5 shadow-2xl" style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}>
+          <div className="font-mono text-[10px] uppercase tracking-widest" style={{ color: "var(--brand)" }}>Your room is live</div>
+          <h2 id="party-invite-title" className="mt-2 font-display text-2xl font-bold">Bring someone along</h2>
+          <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>Share the invite now, or skip and invite people from the Members tab later.</p>
+          <button onClick={copyPartyLink} className="btn-brand mt-5 w-full rounded-xl px-4 py-3 text-sm font-bold">Copy party invite link</button>
+          {me?.handle && <form className="mt-3 flex gap-2" onSubmit={async (event) => { event.preventDefault(); await sendInviteToHandle(); }}>
+            <input value={inviteHandle} onChange={(event) => setInviteHandle(event.target.value)} maxLength={41} placeholder="Invite by @handle" className="field min-w-0 flex-1" aria-label="Friend handle to invite" />
+            <button type="submit" disabled={!inviteHandle.trim()} className="rounded-xl px-4 text-xs font-bold disabled:opacity-50" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Send DM</button>
+          </form>}
+          {copyNote && <p role="status" className="mt-3 break-all text-xs" style={{ color: "var(--brand)" }}>{copyNote}</p>}
+          <button onClick={() => setShowInvitePrompt(false)} className="mt-4 w-full rounded-xl px-4 py-2 text-sm font-semibold" style={{ color: "var(--muted)" }}>Not now</button>
+        </div>
+      </div>}
       {guestJoinRequired && <div className="fixed inset-0 z-[80] grid place-items-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="guest-join-title">
         <div className="w-full max-w-md rounded-2xl p-5 shadow-2xl" style={{ background: "var(--panel)", border: "1px solid var(--line-2)" }}>
           <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: "var(--brand)" }}>Public watch party</span>
@@ -768,7 +830,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
                   {friendsOnline.length > 4 && <span className="grid h-8 w-8 place-items-center rounded-full text-[10px] font-bold" style={{ background: "var(--brand)", color: "var(--brand-ink)", border: "2px solid var(--bg)" }}>+{friendsOnline.length - 4}</span>}
                 </span>
               )}
-              <button onClick={() => { setPartyOpen(true); joinTs.current = Date.now(); posthog.capture("watch_party_created", { partyId, isPublic: isPublic, participantCount: 1, source: "watch_page", authenticated: Boolean(me?.handle), device: getDevice() }); if (me?.handle) fetch("/api/watch/progress", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ event: "party-hosted" }) }).catch(() => {}); }} className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm"><span className="inline-flex items-center gap-2"><PartyPopper size={16} aria-hidden /> Start Party</span></button>
+              <button onClick={startPartyFromVideo} disabled={!ready || partyCreating || Boolean(playerError)} className="btn-brand shrink-0 rounded-xl px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"><span className="inline-flex items-center gap-2"><PartyPopper size={16} aria-hidden /> {partyCreating ? "Checking video…" : "Start Party"}</span></button>
             </div>
           </div>
         )}

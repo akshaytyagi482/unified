@@ -36,7 +36,13 @@ const corsOrigin = ORIGINS.includes("*") ? "*" : ORIGINS;
 
 const app = express();
 app.use(cors({ origin: corsOrigin }));
-app.get("/health", (_req, res) => res.json({ ok: true, service: "youtoo-realtime", redis: Boolean(REDIS_URL) }));
+app.get("/health", async (_req, res) => {
+  let registryReady = false;
+  if (redis) {
+    try { registryReady = (await redis.ping()) === "PONG"; } catch {}
+  }
+  res.json({ ok: true, service: "youtoo-realtime", redis: registryReady, publicPartyDirectory: registryReady });
+});
 
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: corsOrigin } });
@@ -117,9 +123,11 @@ async function savePartyState(partyId, party) {
   if (!redis) return;
   try {
     await redis.set(`party:${partyId}`, JSON.stringify({ anchor: party.anchor, isPlaying: party.isPlaying, hostHandle: party.hostHandle, visibility: party.visibility, video: party.video, queue: party.queue || [], suggestions: party.suggestions || [], updatedAt: Date.now() }), "EX", 60 * 60 * 6);
-  } catch {}
-  if (partyRoster(party).length) publicUpsert(partyId, party);
-  else publicRemove(partyId);
+    if (partyRoster(party).length) await publicUpsert(partyId, party);
+    else await publicRemove(partyId);
+  } catch (e) {
+    console.warn("[youtoo] Could not update shared party registry:", e.message);
+  }
 }
 
 // ---- Public party registry (the home page's "live parties" rail) ----
@@ -137,7 +145,9 @@ async function publicUpsert(partyId, party) {
       members: partyRoster(party).length,
       updatedAt: Date.now(),
     }));
-  } catch {}
+  } catch (e) {
+    console.warn("[youtoo] Could not list public party:", e.message);
+  }
 }
 async function publicRemove(partyId) {
   if (!redis) return;
@@ -279,8 +289,10 @@ io.on("connection", (socket) => {
     }
     const party = parties.get(partyId);
     party.members.set(socket.id, member);
+    // Persist the listing before acknowledging room membership so a page
+    // refresh immediately after party creation can discover the room.
+    await savePartyState(partyId, party);
     broadcastParty(partyId, party);
-    savePartyState(partyId, party);
     socket.emit("party:sync", { anchor: party.anchor, isPlaying: party.isPlaying });
     // Late joiners need the party's current video (it may have advanced past
     // the page they entered through) and the queue.
@@ -429,6 +441,13 @@ io.on("connection", (socket) => {
     party.anchor = safeAnchor;
     party.isPlaying = Boolean(isPlaying);
     socket.to(partyId).emit("party:sync", { anchor: safeAnchor, isPlaying: party.isPlaying });
+    savePartyState(partyId, party);
+  });
+  // Keep paused-but-open public rooms fresh in the discovery registry. Dead
+  // rooms still age out after the host stops sending heartbeats.
+  socket.on("party:heartbeat", ({ partyId }) => {
+    const party = parties.get(partyId);
+    if (!hostActor(party)) return;
     savePartyState(partyId, party);
   });
 

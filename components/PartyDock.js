@@ -19,7 +19,16 @@ export default function PartyDock() {
   const pathname = usePathname();
   const [party, setParty] = useState(null);
   const [maximized, setMaximized] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [tab, setTab] = useState("chat");
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 700px)");
+    const setForViewport = (event) => setCollapsed(event.matches);
+    setCollapsed(media.matches);
+    media.addEventListener?.("change", setForViewport);
+    return () => media.removeEventListener?.("change", setForViewport);
+  }, []);
 
   const partyPath = (() => { try { return party ? new URL(party.url, "http://x").pathname : null; } catch { return null; } })();
   const onPartyPage = Boolean(partyPath) && pathname === partyPath;
@@ -83,14 +92,16 @@ export default function PartyDock() {
   ];
 
   return (
-    <div className={`party-panel ${maximized ? "maximized" : "mini"}`} role="complementary" aria-label="Watch party">
-      <div className="flex items-center gap-2 px-3 py-2" style={{ borderBottom: "1px solid var(--line)" }}>
+    <div className={`party-panel ${maximized ? "maximized" : "mini"} ${collapsed ? "is-collapsed" : ""}`} role="complementary" aria-label="Watch party" data-collapsed={collapsed}>
+      <div className="party-panel-header flex items-center gap-2 px-3 py-2" style={{ borderBottom: collapsed ? "none" : "1px solid var(--line)" }}>
         <span className="presence-dot presence-watching" />
         <span className="min-w-0 flex-1 truncate text-xs font-semibold">Watch party</span>
-        <button onClick={() => setMaximized((v) => !v)} className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: "var(--brand)" }} title={maximized ? "Minimize" : "Maximize"}>
+        {!collapsed && <button onClick={() => setMaximized((v) => !v)} className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: "var(--brand)" }} title={maximized ? "Minimize" : "Maximize"}>
           {maximized ? <><Minimize2 size={13} aria-hidden /> Minimize</> : <><Maximize2 size={13} aria-hidden /> Maximize</>}
-        </button>
-        <button onClick={openFull} className="text-xs font-semibold" style={{ color: "var(--brand)" }} title="Open full page">Expand</button>
+        </button>}
+        {collapsed && <button onClick={() => setCollapsed(false)} className="text-xs font-semibold" style={{ color: "var(--brand)" }} aria-label="Expand watch party">Expand</button>}
+        {!collapsed && <button onClick={openFull} className="text-xs font-semibold" style={{ color: "var(--brand)" }} title="Open full page">Full page</button>}
+        {!collapsed && <button onClick={() => setCollapsed(true)} className="text-xs font-semibold" style={{ color: "var(--muted)" }} aria-label="Collapse watch party">Collapse</button>}
         <button onClick={leave} className="text-xs font-semibold" style={{ color: "var(--coral)" }} title="Leave party"><X size={14} aria-hidden /></button>
       </div>
 
