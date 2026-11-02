@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check, Clapperboard, Heart, MessageCircle, Music2, PartyPopper, Play, Radio, Send, Sparkles, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, Clapperboard, Heart, MessageCircle, Music2, PartyPopper, Play, Radio, Send, Users, X } from "lucide-react";
 
-const VIDEO_ID = "B9synWjqBn8"; // Travis Scott — FE!N (official YouTube video)
+const VIDEO_ID = "B9synWjqBn8"; // Travis Scott: FE!N (official YouTube video)
 const FRIENDS = [
   { name: "Maya", handle: "mayamakes", color: "#b96bff", note: "sent a 🔥" },
   { name: "Leo", handle: "leomar", color: "#3ccab1", note: "is watching" },
@@ -30,6 +30,7 @@ export default function DemoRoom() {
   const [reaction, setReaction] = useState(null);
   const [tab, setTab] = useState("chat");
   const [watchers, setWatchers] = useState(4);
+  const [videoState, setVideoState] = useState("loading");
   const chatRef = useRef(null);
   const arrivalRef = useRef(0);
 
@@ -52,6 +53,12 @@ export default function DemoRoom() {
     if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
   }, [messages]);
 
+  useEffect(() => {
+    if (videoState !== "loading") return;
+    const timeout = window.setTimeout(() => setVideoState("slow"), 10000);
+    return () => window.clearTimeout(timeout);
+  }, [videoState]);
+
   function popReaction(emoji) {
     setReaction({ emoji, id: Date.now() + Math.random() });
     window.setTimeout(() => setReaction(null), 1500);
@@ -70,18 +77,19 @@ export default function DemoRoom() {
       <div className="demo-room-topline">
         <Link href="/welcome" className="demo-back"><ArrowLeft size={15} /> Back to tour</Link>
         <div className="demo-is-demo"><span /> Interactive demo room <span className="demo-demo-tag">DEMO</span></div>
-        <Link href="/login" className="demo-account-link">Make it yours <ArrowUpRight size={14} /></Link>
+        <Link href="/login" className="demo-account-link">Sign in or create an account <ArrowUpRight size={14} /></Link>
       </div>
 
       <div className="demo-room-heading">
-        <div><div className="demo-eyebrow"><Sparkles size={14} /> THE YOU TOO EXPERIENCE</div><h1>It&apos;s better when everyone&apos;s here.</h1><p>Look around, try the chat and reactions. This room is just a demo — nothing is posted to a real account.</p></div>
+        <div><div className="demo-eyebrow"><Users size={14} /> THE YOU TOO EXPERIENCE</div><h1>It&apos;s better when everyone&apos;s here.</h1><p>Look around, try the chat and reactions. This room is a demo. Nothing is posted to a real account.</p></div>
         <div className="demo-watchers"><div className="demo-avatar-stack">{FRIENDS.slice(0, Math.min(watchers, 4)).map((friend) => <span key={friend.handle} style={{ background: friend.color }}>{friend.name[0]}</span>)}</div><div><strong>{watchers} friends</strong><small>watching together <i /></small></div></div>
       </div>
 
       <div className="demo-room-layout">
         <main className="demo-room-main">
           <div className="demo-video-frame">
-            <iframe src={`https://www.youtube-nocookie.com/embed/${VIDEO_ID}?autoplay=1&mute=1&playsinline=1&controls=1&rel=0`} title="Travis Scott — FE!N (demo-room video)" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+            <iframe src={`https://www.youtube-nocookie.com/embed/${VIDEO_ID}?autoplay=1&mute=1&playsinline=1&controls=1&rel=0`} title="Travis Scott: FE!N (demo-room video)" onLoad={() => setVideoState("ready")} onError={() => setVideoState("error")} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+            {(videoState === "loading" || videoState === "slow" || videoState === "error") && <div className="demo-video-status" role="status"><strong>{videoState === "loading" ? "Loading the video…" : videoState === "slow" ? "Video taking a while?" : "The embedded video could not load."}</strong><a href={`https://www.youtube.com/watch?v=${VIDEO_ID}`} target="_blank" rel="noopener noreferrer">{videoState === "loading" ? "Open it on YouTube" : "Watch on YouTube"} <ArrowUpRight size={13} /></a></div>}
             {reaction && <div key={reaction.id} className="demo-floating-reaction" aria-live="polite">{reaction.emoji}</div>}
             <div className="demo-video-label"><span><Radio size={12} /> WATCH PARTY</span><span>Synced together</span></div>
           </div>
@@ -90,8 +98,9 @@ export default function DemoRoom() {
             <div className="demo-track-copy"><strong>FE!N (feat. Playboi Carti)</strong><span>Travis Scott · UTOPIA</span></div>
             <div className="demo-track-status"><span /> ROOM IS LIVE</div>
           </div>
+          <a className="demo-video-link" href={`https://www.youtube.com/watch?v=${VIDEO_ID}`} target="_blank" rel="noopener noreferrer">Video not playing? Open it on YouTube <ArrowUpRight size={12} /></a>
 
-          <div className="demo-reaction-row" aria-label="Send a demo reaction">
+          <div className="demo-reaction-row" role="group" aria-label="Send a demo reaction">
             <span>React to the moment</span>
             {["🔥", "😍", "😂", "👏", "💯", "👀"].map((emoji) => <button key={emoji} onClick={() => popReaction(emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}
           </div>
@@ -123,7 +132,7 @@ export default function DemoRoom() {
         </aside>
       </div>
 
-      <section className="demo-next-steps"><div><div className="demo-eyebrow"><PartyPopper size={14} /> YOUR TURN</div><h2>That&apos;s the feeling. Bring your friends in.</h2><p>Start a real room, share the link, and watch together. Your friends can join with just a nickname.</p></div><div className="demo-next-actions"><Link href="/search?q=FE%21N" className="btn-brand">Find a video &amp; start a party <Play size={15} /></Link><Link href="/communities" className="demo-secondary-link">Explore communities <ArrowUpRight size={14} /></Link></div></section>
+      <section className="demo-next-steps"><div><div className="demo-eyebrow"><PartyPopper size={14} /> YOUR TURN</div><h2>That&apos;s the feeling. Bring your friends in.</h2><p>Start a real room, share the link, and watch together. Your friends can join with just a nickname.</p></div><div className="demo-next-actions"><Link href="/search?q=FE%21N" className="btn-brand">Find a video &amp; start a party <Play size={15} /></Link><Link href="/communities" className="demo-secondary-link">See community discussions <ArrowUpRight size={14} /></Link></div></section>
       <p className="demo-disclaimer"><X size={12} /> Simulated people, chat, reactions and viewer counts. The embedded video is served by YouTube; autoplay may start muted or require a tap depending on your browser.</p>
     </div>
   );
