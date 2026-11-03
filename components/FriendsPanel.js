@@ -1,5 +1,5 @@
 "use client";
-import { UserPlus, Play } from "lucide-react";
+import { UserPlus, Play, Users } from "lucide-react";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -71,6 +71,16 @@ export default function FriendsPanel({ startOpen = false }) {
       setResults([]);
     } finally {
       setSearching(false);
+    }
+  }
+
+  async function copyInviteLink() {
+    const url = `${window.location.origin}/login?invite=${encodeURIComponent(me.handle)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setNote("Invite link copied. Friends who sign up with it connect with you automatically.");
+    } catch {
+      setNote(`Copy this invite link: ${url}`);
     }
   }
 
@@ -159,7 +169,7 @@ export default function FriendsPanel({ startOpen = false }) {
 
           {incoming.length > 0 && <RequestList title="Incoming" rows={incoming} actions={[["accept", "Accept"], ["reject", "Reject"]]} onAct={act} />}
           {sent.length > 0 && <RequestList title="Sent" rows={sent} actions={[["revoke", "Revoke"]]} onAct={act} />}
-          <button
+          {friends.length > 0 && <button
             onClick={async () => {
               const url = `${window.location.origin}/login?invite=${encodeURIComponent(me.handle)}`;
               try { if (navigator.share) { await navigator.share({ title: "Join me on YouToo", url }); return; } await navigator.clipboard.writeText(url); setNote("Invite link copied — anyone who signs up with it becomes your friend."); } catch { setNote(url); }
@@ -168,13 +178,23 @@ export default function FriendsPanel({ startOpen = false }) {
             style={{ border: "1px dashed var(--line-2)", color: "var(--brand)" }}
           >
             <span className="inline-flex items-center gap-1.5"><UserPlus size={13} aria-hidden /> Invite a friend to YouToo</span>
-          </button>
-          {note && <div className="text-[11px]" style={{ color: "var(--brand)" }}>{note}</div>}
+          </button>}
+          {note && friends.length > 0 && <div className="text-[11px]" style={{ color: "var(--brand)" }}>{note}</div>}
         </div>
       )}
 
       {friends.length === 0 ? (
-        <p className="px-1 text-sm" style={{ color: "var(--muted)" }}>No friends yet.</p>
+        <div className="friends-empty card">
+          <div className="friends-empty-icon"><Users size={20} aria-hidden="true" /></div>
+          <b>No friends yet</b>
+          <p>Bring someone into your watch circle. You can invite them directly or meet people through a community.</p>
+          <button type="button" onClick={copyInviteLink} className="friends-empty-primary">Copy your invite link</button>
+          <div className="friends-empty-links">
+            <Link href="/communities">Explore communities</Link>
+            <Link href="/search">Find a video to watch together</Link>
+          </div>
+          {note && <div className="friends-empty-note" role="status">{note}</div>}
+        </div>
       ) : (
         <div className="space-y-5">
           <FriendSection title="Online" rows={online} videoMeta={videoMeta} />
