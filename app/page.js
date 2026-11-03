@@ -134,7 +134,7 @@ export default async function HomePage({ searchParams }) {
             {CATEGORIES.map((c) => <Link key={c.key} href={`/?cat=${c.key}#recommended`} className="chip" data-active={activeCat === c.key ? "true" : "false"}>{c.icon} {c.label}</Link>)}
           </div>
         </div>
-        {filtered.length ? <RecommendedRail videos={filtered} /> : <div className="home-empty"><b>You’ve reached the end of these picks.</b><span>Search YouTube for another topic or creator.</span><Link href="/search">Search videos</Link></div>}
+        {filtered.length ? <RecommendedRail videos={filtered} /> : <div className="home-empty"><b>You’ve reached the end of these picks.</b><span>Search YouTube for another topic or creator.</span><Link href="/search" prefetch={false}>Search videos</Link></div>}
       </section>
 
       <section>

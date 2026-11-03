@@ -191,7 +191,7 @@ export default function FriendsPanel({ startOpen = false }) {
           <button type="button" onClick={copyInviteLink} className="friends-empty-primary">Copy your invite link</button>
           <div className="friends-empty-links">
             <Link href="/communities">Explore communities</Link>
-            <Link href="/search">Find a video to watch together</Link>
+            <Link href="/search" prefetch={false}>Find a video to watch together</Link>
           </div>
           {note && <div className="friends-empty-note" role="status">{note}</div>}
         </div>

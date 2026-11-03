@@ -258,7 +258,7 @@ export default function DemoRoom() {
         </aside>
       </div>
 
-      <section className="demo-next-steps"><div><div className="demo-eyebrow"><PartyPopper size={14} /> YOUR TURN</div><h2>That&apos;s the feeling. Bring your friends in.</h2><p>Start a real room, share the link, and watch together. Your friends can join with just a nickname.</p></div><div className="demo-next-actions"><Link href="/search?q=FE%21N" className="btn-brand">Find a video &amp; start a party <Play size={15} /></Link><Link href="/communities" className="demo-secondary-link">See community discussions <ArrowUpRight size={14} /></Link></div></section>
+      <section className="demo-next-steps"><div><div className="demo-eyebrow"><PartyPopper size={14} /> YOUR TURN</div><h2>That&apos;s the feeling. Bring your friends in.</h2><p>Start a real room, share the link, and watch together. Your friends can join with just a nickname.</p></div><div className="demo-next-actions"><Link href="/search?q=FE%21N" prefetch={false} className="btn-brand">Find a video &amp; start a party <Play size={15} /></Link><Link href="/communities" className="demo-secondary-link">See community discussions <ArrowUpRight size={14} /></Link></div></section>
       <p className="demo-disclaimer"><Info size={12} /> People, chat, reactions and viewer counts are simulated. The video is served by YouTube and may start muted or require a tap, depending on your browser.</p>
     </div>
   );

@@ -106,7 +106,7 @@ export default function HomeHero({ videos = [], recentlyWatched = [], isSignedIn
                   <span className="home-action-eyebrow">{card.eyebrow}</span>
                   <h3>{card.title}</h3>
                   <p>{card.description}</p>
-                  <Link href={card.href} className="home-action-link"><Icon size={17} aria-hidden="true" />{card.action}</Link>
+                  <Link href={card.href} prefetch={card.href.startsWith("/search") ? false : undefined} className="home-action-link"><Icon size={17} aria-hidden="true" />{card.action}</Link>
                 </div>
               </article>
             );

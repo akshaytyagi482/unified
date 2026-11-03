@@ -64,7 +64,7 @@ function Description({ text }) {
   const parts = String(text).split(/(#[\p{L}\p{N}_]+)/u);
   return parts.map((part, i) =>
     part.startsWith("#") && part.length > 1
-      ? <Link key={i} href={`/search?q=${encodeURIComponent(part.slice(1))}`} style={{ color: "var(--brand)" }}>{part}</Link>
+      ? <Link key={i} href={`/search?q=${encodeURIComponent(part.slice(1))}`} prefetch={false} style={{ color: "var(--brand)" }}>{part}</Link>
       : <span key={i}>{part}</span>
   );
 }
