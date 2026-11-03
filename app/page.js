@@ -45,30 +45,7 @@ export default async function HomePage({ searchParams }) {
   return (
     <div className="home-page space-y-10">
       <PageViewTracker />
-      <HomeHero startHref={watchNowHref} partyHref={startWatchHref} />
-      {/* Compact welcome card — keep the dashboard and videos visible. */}
-      <section
-        className="card flex flex-wrap items-center gap-4 px-5 py-4 lg:hidden"
-        style={{
-          border: "1px solid var(--line-2)",
-          background: "var(--panel)",
-        }}
-      >
-        <span className="font-mono text-[11px] uppercase tracking-widest" style={{ color: "var(--brand)" }}>
-          👋 New to YouToo?
-        </span>
-        <p className="font-display text-base font-bold">
-          Learn how watch parties, communities, and friends work in under a minute.
-        </p>
-        <p className="hidden" style={{ color: "var(--muted)" }}>
-          Presence, watch parties, communities, bounty boards and timestamp reactions —
-          a friendship-first layer over the whole library.
-        </p>
-        <div className="ml-auto flex shrink-0 flex-wrap gap-2">
-          <Link href={watchNowHref} className="btn-brand rounded-xl px-4 py-2 text-sm">Watch a video</Link>
-          <Link href="/demo-room" className="rounded-xl px-4 py-2 text-sm font-semibold" style={{ border: "1px solid var(--line-2)" }}>Try the demo room</Link>
-        </div>
-      </section>
+      <HomeHero videos={videos} liveParties={liveParties} clubs={clubs} partyHref={startWatchHref} />
 
       {/* Public watch parties happening right now — instant "join in" */}
       <section id="recommended">

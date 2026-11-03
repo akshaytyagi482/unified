@@ -1,71 +1,112 @@
+"use client";
+
+import { useRef } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Compass, Play, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Compass, Play, Radio, Users } from "lucide-react";
 
-const slides = [
-  { title: <>Open a video.<br /><span>Invite your friends.</span></>, description: "Choose a YouTube video, start a room, and share its invite link. The host controls the shared timeline.", primary: "Find a video", primaryHref: "/search", secondary: "Start a watch party", secondaryHref: "/parties", image: "/home/hero-watch-together.png", alt: "Friends watching a movie together at home", icon: Play },
-  { title: <>Bring friends into <span>the video.</span></>, description: "Share a room link, sync play and seek, and keep chat beside the YouTube video.", primary: "Find friends", primaryHref: "/friends", secondary: "How YouToo works", secondaryHref: "/welcome", image: "/home/hero-remote-together.png", alt: "Friends in separate homes watching the same video", icon: Users },
-  { title: <>Find your <span>community.</span></>, description: "Join a group around the creators, topics, and videos you come back to.", primary: "Browse communities", primaryHref: "/communities", secondary: "Start a watch party", secondaryHref: "/parties", image: "/home/hero-community.png", alt: "Communities enjoying football, anime, gaming, and movies together", icon: Compass },
-];
+export default function HomeHero({ videos = [], liveParties = [], clubs = [], partyHref = "/parties" }) {
+  const trackRef = useRef(null);
+  const featured = videos[0];
+  const liveParty = liveParties[0];
+  const featuredClub = clubs[0];
+  const cards = [
+    {
+      kind: "video",
+      eyebrow: "Start watching",
+      title: featured?.title || "Find your next video",
+      description: featured?.channelTitle ? `A video from ${featured.channelTitle}` : "Pick a video and make it a shared moment.",
+      image: featured?.thumbnail || "/home/hero-watch-together.png",
+      imageAlt: featured?.title ? `Thumbnail for ${featured.title}` : "Friends watching videos together",
+      href: featured?.slug ? `/watch/${encodeURIComponent(featured.slug)}` : "/search",
+      action: "Watch this video",
+      icon: Play,
+    },
+    liveParty
+      ? {
+          kind: "live",
+          eyebrow: "Live now",
+          title: liveParty.title || "Join a watch party",
+          description: `${liveParty.members || 1} ${liveParty.members === 1 ? "person is" : "people are"} watching together. Come in.`,
+          image: liveParty.thumbnail || "/home/hero-remote-together.png",
+          imageAlt: "A live YouToo watch party",
+          href: `/watch/${encodeURIComponent(liveParty.slug)}?party=${encodeURIComponent(liveParty.partyId)}`,
+          action: "Join this party",
+          icon: Radio,
+        }
+      : {
+          kind: "party",
+          eyebrow: "Make it social",
+          title: "Watch with your friends",
+          description: featured?.title ? `Start a room for “${featured.title}” and share the invite link.` : "Choose a YouTube video, open a room, and invite your friends.",
+          image: "/home/hero-watch-together.png",
+          imageAlt: "Friends sharing a video night",
+          href: partyHref,
+          action: "Start a watch party",
+          icon: Users,
+        },
+    {
+      kind: "demo",
+      eyebrow: "New to YouToo?",
+      title: "See how a room works",
+      description: "Try shared playback, chat, and reactions in a demo room before inviting anyone.",
+      image: "/home/hero-community.png",
+      imageAlt: "A preview of the YouToo social watching experience",
+      href: "/demo-room",
+      action: "Try the demo room",
+      icon: Compass,
+    },
+    {
+      kind: "community",
+      eyebrow: "Find your people",
+      title: featuredClub?.name || "Explore communities",
+      description: featuredClub?.description || "Find a group around the creators, topics, and videos you care about.",
+      image: featuredClub?.banner || "/home/hero-community.png",
+      imageAlt: featuredClub?.name ? `${featuredClub.name} community` : "Communities around shared interests",
+      href: featuredClub?.slug ? `/communities/${encodeURIComponent(featuredClub.slug)}` : "/communities",
+      action: featuredClub ? "Join this community" : "Browse communities",
+      icon: Compass,
+    },
+  ];
 
-export default function HomeHero({ startHref = "/search", partyHref = "/parties" }) {
+  const move = (direction) => {
+    if (!trackRef.current) return;
+    const card = trackRef.current.querySelector("[data-action-card]");
+    const distance = card ? card.getBoundingClientRect().width + 16 : trackRef.current.clientWidth * 0.8;
+    trackRef.current.scrollBy({ left: direction * distance, behavior: "smooth" });
+  };
+
   return (
-    <section className="home-hero hidden lg:block" aria-roledescription="carousel" aria-label="YouToo features">
-      {slides.map((slide, index) => (
-        <input
-          key={`radio-${slide.image}`}
-          className="home-hero-radio"
-          type="radio"
-          name="home-hero-slide"
-          id={`home-hero-${index + 1}`}
-          defaultChecked={index === 0}
-          aria-label={`Show slide ${index + 1}: ${slide.primary}`}
-        />
-      ))}
-
-      <div className="home-hero-dots" role="group" aria-label="Choose a slide">
-        {slides.map((slide, index) => (
-          <label key={slide.image} htmlFor={`home-hero-${index + 1}`}>
-            <span className="sr-only">Show slide {index + 1}</span>
-          </label>
-        ))}
+    <section className="home-actions" aria-labelledby="home-actions-title">
+      <div className="home-actions-heading">
+        <div>
+          <p className="home-actions-kicker">YouToo is better together</p>
+          <h1 id="home-actions-title">What do you want to do?</h1>
+          <p className="home-actions-intro">Pick a video, bring friends in, or take a quick look around.</p>
+        </div>
+        <div className="home-actions-controls" role="group" aria-label="Scroll actions">
+          <button type="button" onClick={() => move(-1)} aria-label="Show previous actions"><ArrowLeft size={19} /></button>
+          <button type="button" onClick={() => move(1)} aria-label="Show more actions"><ArrowRight size={19} /></button>
+        </div>
       </div>
 
-      <ul className="home-hero-slides">
-        {slides.map((slide, index) => {
-          const Icon = slide.icon;
-          const previous = (index + slides.length - 1) % slides.length;
-          const next = (index + 1) % slides.length;
-          const primaryHref = index === 0 ? startHref : slide.primaryHref;
-          const secondaryHref = index === 0 ? partyHref : slide.secondaryHref;
-
+      <div className="home-actions-track" ref={trackRef} aria-label="Ways to use YouToo">
+        {cards.map((card) => {
+          const Icon = card.icon;
           return (
-            <li className="home-hero-slide" key={slide.image} aria-label={`Slide ${index + 1} of ${slides.length}`}>
-              <div className="home-hero-copy">
-                <p className="home-hero-kicker">YouTube, made social</p>
-                {index === 0 ? <h1>{slide.title}</h1> : <h2>{slide.title}</h2>}
-                <p className="home-hero-description">{slide.description}</p>
-                <div className="home-hero-actions">
-                  <Link href={primaryHref} className="home-hero-primary">
-                    <Icon size={18} aria-hidden />{slide.primary}
-                  </Link>
-                  <Link href={secondaryHref} className="home-hero-secondary">{slide.secondary}</Link>
-                </div>
+            <article className={`home-action-card home-action-${card.kind}`} key={card.kind} data-action-card>
+              <img className="home-action-image" src={card.image} alt={card.imageAlt} />
+              <div className="home-action-overlay" aria-hidden="true" />
+              <div className="home-action-content">
+                <span className="home-action-eyebrow">{card.kind === "live" && <i aria-hidden="true" />} {card.eyebrow}</span>
+                <h2>{card.title}</h2>
+                <p>{card.description}</p>
+                <Link href={card.href} className="home-action-link"><Icon size={17} aria-hidden="true" />{card.action}</Link>
               </div>
-
-              <div className="home-hero-media">
-                <img src={slide.image} alt={slide.alt} />
-                <div className="home-hero-shade" aria-hidden="true" />
-                <label htmlFor={`home-hero-${previous + 1}`} className="home-hero-arrow home-hero-arrow-left" aria-hidden="true">
-                  <ChevronLeft size={21} />
-                </label>
-                <label htmlFor={`home-hero-${next + 1}`} className="home-hero-arrow home-hero-arrow-right" aria-hidden="true">
-                  <ChevronRight size={21} />
-                </label>
-              </div>
-            </li>
+            </article>
           );
         })}
-      </ul>
+      </div>
+      <p className="home-actions-hint"><span aria-hidden="true">←</span> Swipe or use the arrows to explore <span aria-hidden="true">→</span></p>
     </section>
   );
 }
