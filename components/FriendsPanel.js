@@ -128,6 +128,7 @@ export default function FriendsPanel({ startOpen = false }) {
       {open && (
         <div className="card mb-3 space-y-3 p-3">
           <div className="flex items-center gap-2">
+            <label className="field-label flex-1">Search people
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -135,7 +136,7 @@ export default function FriendsPanel({ startOpen = false }) {
               placeholder="Search by username"
               className="w-full rounded-lg px-2.5 py-1.5 text-sm outline-none"
               style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)", color: "var(--ink)" }}
-            />
+            /></label>
             <button
               onClick={runSearch}
               disabled={!q.trim() || searching}

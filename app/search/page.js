@@ -117,7 +117,7 @@ function Results() {
     <div className="space-y-6">
       <div className="flex items-center gap-2 rounded-full px-4 py-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)", maxWidth: 520 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-         <input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} onFocus={() => { if (!searchStartedRef.current) { searchStartedRef.current = true; posthog.capture("search_started", { query: term.trim() }); } }} autoFocus placeholder="Search videos, channels, communities, people..." className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} />
+        <label className="field-label flex-1">Search YouToo<input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} onFocus={() => { if (!searchStartedRef.current) { searchStartedRef.current = true; posthog.capture("search_started", { query: term.trim() }); } }} autoFocus placeholder="Videos, channels, communities, people" className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} /></label>
         <button onClick={go} className="btn-brand rounded-full px-3 py-1 text-xs">Search</button>
       </div>
 

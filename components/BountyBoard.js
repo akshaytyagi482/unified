@@ -70,8 +70,8 @@ export default function BountyBoard({ bounties }) {
 
       <div className="card p-4">
         <div className="text-sm font-semibold">Submit an idea</div>
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={me ? "A video you'd love to see…" : "Sign in to post an idea…"} className="mt-2 w-full rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} />
-        <textarea value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Any details (optional)" rows={2} className="mt-2 w-full resize-none rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} />
+        <label className="field-label mt-2">Video idea<input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={me ? "A video you'd love to see…" : "Sign in to post an idea…"} className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} /></label>
+        <label className="field-label mt-2">Details (optional)<textarea value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Any details (optional)" rows={2} className="w-full resize-none rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} /></label>
         {err && <div className="mt-2 text-xs" style={{ color: "var(--coral)" }}>{err}</div>}
         <button onClick={submit} className="btn-brand mt-2 rounded-lg px-4 py-2 text-sm">Post bounty</button>
       </div>

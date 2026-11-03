@@ -59,7 +59,7 @@ export default function ModerationPage() {
 
       <div className="card flex flex-wrap items-center gap-2 p-3">
         <span className="text-xs font-semibold" style={{ color: "var(--muted)" }}>Suspend account</span>
-        <input value={banHandle} onChange={(e) => setBanHandle(e.target.value)} placeholder="@handle" className="field max-w-[180px]" aria-label="Handle to suspend or unsuspend" />
+        <label className="field-label">Account handle<input value={banHandle} onChange={(e) => setBanHandle(e.target.value)} placeholder="@handle" className="field max-w-[180px]" /></label>
         <button onClick={() => banUser()} className="rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ background: "var(--coral)", color: "#fff" }}>Ban</button>
         <button onClick={unbanUser} className="rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Unban</button>
         <span className="text-[11px]" style={{ color: "var(--muted-2)" }}>Banned users can't log in or post; their content stays until taken down.</span>

@@ -22,7 +22,7 @@ function Inner() {
         <p className="mt-3 text-sm" style={{ color: "var(--brand)" }}>Password updated — signing you in…</p>
       ) : (
         <>
-          <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" className="field mt-4" />
+          <label className="field-label mt-4">New password<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" className="field" /></label>
           {msg && <div className="mt-2 text-xs" style={{ color: "var(--coral)" }}>{msg}</div>}
           <button onClick={submit} className="btn-brand mt-3 rounded-lg px-5 py-2 text-sm">Update password</button>
         </>

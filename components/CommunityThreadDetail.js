@@ -102,7 +102,7 @@ export default function CommunityThreadDetail({ community, initialThread }) {
       <h2 id="comments-heading" className="font-display text-xl font-bold">Comments ({replies.length})</h2>
       <form onSubmit={sendReply} className="space-y-2">
         {replyTo && <div className="text-xs" style={{ color: "var(--muted)" }}>Replying to a comment <button type="button" onClick={() => setReplyTo(null)} className="underline">Cancel</button></div>}
-        <textarea id="community-reply" value={reply} onChange={(event) => setReply(event.target.value)} maxLength={500} rows={3} placeholder="Add to the discussion…" className="field resize-y" />
+        <label htmlFor="community-reply" className="field-label">Add to the discussion<textarea id="community-reply" value={reply} onChange={(event) => setReply(event.target.value)} maxLength={500} rows={3} placeholder="Add to the discussion…" className="field resize-y" /></label>
         <div className="flex items-center justify-between"><span className="text-xs" style={{ color: "var(--muted-2)" }}>Be thoughtful. Comments are public.</span><button disabled={busy || !reply.trim()} className="btn-brand rounded-xl px-4 py-2 text-sm disabled:opacity-50">{busy ? "Posting…" : "Comment"}</button></div>
       </form>
       {error && <p role="alert" className="text-sm" style={{ color: "var(--coral)" }}>{error}</p>}

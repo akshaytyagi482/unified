@@ -1,24 +1,15 @@
 import Link from "next/link";
-import { ArrowRight, Check, Clapperboard, Globe2, Lock, MessageCircle, Play, Radio, ShieldCheck, Smartphone, Sparkles, Users, Zap } from "lucide-react";
+import { ArrowRight, Check, Clapperboard, Globe2, Lock, MessageCircle, Play, Radio, ShieldCheck, Smartphone, Users, Zap } from "lucide-react";
 import WelcomeMode from "@/components/WelcomeMode";
 import TourLink from "@/components/TourLink";
-import { getVideos } from "@/lib/data";
 
 export const metadata = {
-  title: { absolute: "Watch YouTube Together Free | YouToo" },
-  description: "Create a free YouTube watch party, invite friends with one link, and chat in sync. Join from phone or desktop—no app or account needed.",
+  title: { absolute: "YouToo | Free YouTube Watch Parties with Friends" },
+  description: "Watch YouTube together in a shared room. Sync playback, chat, and invite friends with one link. Guests can join from a phone or computer without an account.",
   keywords: [
     "watch YouTube together",
-    "watch YouTube videos together",
-    "watch party",
-    "free watch party",
-    "watch videos with friends",
-    "watch YouTube together online free",
-    "sync YouTube watch party",
-    "watch YouTube together on phone",
-    "online movie night",
-    "Watch2Gether alternative",
-    "Teleparty alternative",
+    "watch YouTube with friends",
+    "YouTube watch party",
   ],
   alternates: { canonical: "/welcome" },
   openGraph: {
@@ -38,9 +29,8 @@ const faqs = [
   ["What video platforms does YouToo support?", "YouToo is built for YouTube videos and YouTube links. Everyone gets their own playback controls while the party keeps play, pause, and seeking in sync."],
 ];
 
-export default async function WelcomePage() {
-  const videos = await getVideos();
-  const watchHref = videos[0]?.slug ? `/watch/${encodeURIComponent(videos[0].slug)}` : "/search";
+export default function WelcomePage() {
+  const watchHref = "/search";
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -50,7 +40,7 @@ export default async function WelcomePage() {
         applicationCategory: "EntertainmentApplication",
         operatingSystem: "Web",
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        description: "A free watch party platform to sync YouTube videos with friends in perfect sync.",
+        description: "A free browser-based watch party platform for shared YouTube playback and chat with friends.",
       },
       {
         "@type": "HowTo",
@@ -80,17 +70,17 @@ export default async function WelcomePage() {
         <div className="welcome-orb welcome-orb-two" />
         <div className="welcome-starfield" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
         <div className="relative max-w-3xl">
-          <div className="welcome-kicker"><Sparkles size={14} /> The better way to watch together</div>
+          <div className="welcome-kicker"><Users size={14} /> Shared YouTube playback, chat, and rooms</div>
           <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
-            Watch YouTube videos together <span style={{ color: "var(--brand)" }}>in perfect sync.</span>
+            Watch YouTube together <span style={{ color: "var(--brand)" }}>with friends.</span>
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-relaxed sm:text-lg" style={{ color: "var(--muted)" }}>
-            Create a free room, send one link, and watch the same video with friends while you chat — no app to install, no account needed to start.
+            Start a shared room, send one link, and talk while the same video plays for everyone. Guests can join without an account.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <TourLink href="/demo-room" className="btn-brand inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm"><Users size={16} /> Step into a demo room <ArrowRight size={15} /></TourLink>
-            <TourLink href={watchHref} className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}><Play size={16} fill="currentColor" /> Watch a video now</TourLink>
-            <Link href="/parties" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>Explore live parties <ArrowRight size={16} /></Link>
+            <TourLink href={watchHref} className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}><Play size={16} fill="currentColor" /> Find a video</TourLink>
+            <Link href="/parties" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>Browse public parties <ArrowRight size={16} /></Link>
           </div>
           <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold" style={{ color: "var(--muted)" }}>
             <span className="inline-flex items-center gap-1.5"><Check size={14} style={{ color: "var(--brand)" }} /> Free to use</span>
@@ -100,8 +90,8 @@ export default async function WelcomePage() {
         </div>
         <div className="welcome-preview welcome-preview-float" aria-hidden="true">
           <div className="welcome-preview-bar"><span /><span /><span /></div>
-          <div className="welcome-preview-video"><div className="welcome-preview-play"><Play size={23} fill="currentColor" /></div><div className="welcome-preview-live">LIVE PARTY · 3 FRIENDS</div></div>
-          <div className="welcome-preview-chat"><span>Alex joined the party</span><b>Ready when you are ✨</b><span className="self">Let&apos;s go</span></div>
+          <div className="welcome-preview-video"><div className="welcome-preview-play"><Play size={23} fill="currentColor" /></div><div className="welcome-preview-live">ILLUSTRATIVE PREVIEW</div></div>
+          <div className="welcome-preview-chat"><span>Example room chat</span><b>What should we watch?</b><span className="self">Share a video link</span></div>
         </div>
       </section>
 
@@ -126,9 +116,9 @@ export default async function WelcomePage() {
         </div>
         <div className="order-1 lg:order-2">
           <p className="font-mono text-xs uppercase tracking-[0.18em]" style={{ color: "var(--brand)" }}>How to start a YouToo watch party</p>
-          <h2 className="mt-3 font-display text-3xl font-bold sm:text-4xl">From &ldquo;want to watch this?&rdquo; to everyone watching in seconds.</h2>
+          <h2 className="mt-3 font-display text-3xl font-bold sm:text-4xl">Start a room and share its invite link.</h2>
           <p className="mt-4 leading-relaxed" style={{ color: "var(--muted)" }}>No downloads, no browser extensions, and no complicated invite flow. YouToo keeps the setup small so the hangout can be the main thing.</p>
-          <TourLink href={watchHref} className="mt-6 inline-flex items-center gap-2 text-sm font-bold" style={{ color: "var(--brand)" }}>Try a video now <ArrowRight size={16} /></TourLink>
+          <div className="mt-6 flex flex-wrap gap-5"><TourLink href={watchHref} className="inline-flex items-center gap-2 text-sm font-bold" style={{ color: "var(--brand)" }}>Find a video <ArrowRight size={16} /></TourLink><Link href="/watch-youtube-together" className="inline-flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--muted)" }}>Read the step-by-step guide <ArrowRight size={16} /></Link></div>
         </div>
       </section>
 
@@ -152,7 +142,7 @@ export default async function WelcomePage() {
         <div className="grid gap-7 md:grid-cols-3">
           <Info icon={<Globe2 size={21} />} title="Supported video platform" text="YouToo is made for YouTube — paste a link or choose a video and watch it together." />
           <Info icon={<ShieldCheck size={21} />} title="Your controls stay yours" text="Each viewer keeps personal captions, speed, quality, and visual settings." />
-          <Info icon={<Clapperboard size={21} />} title="More than a player" text="Discover live parties, make friends, send DMs, create communities, and share reactions." />
+          <Info icon={<Clapperboard size={21} />} title="Room and community features" text="Browse public watch rooms, message friends, and post in topic-based communities." />
         </div>
       </section>
 
@@ -165,10 +155,10 @@ export default async function WelcomePage() {
       </section>
 
       <section className="welcome-cta mt-20 rounded-3xl px-6 py-12 text-center sm:px-10">
-        <p className="font-mono text-xs uppercase tracking-[0.18em]" style={{ color: "var(--brand)" }}>Your next hangout is one link away</p>
-        <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-bold sm:text-5xl">Bring the video. We&apos;ll bring everyone together.</h2>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>Open a room, send the link, and watch YouTube together in perfect sync — free, on any device.</p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3"><TourLink href={watchHref} className="btn-brand rounded-xl px-5 py-3 text-sm">Try a video now</TourLink><Link href="/parties" className="rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>See parties happening now</Link></div>
+        <p className="font-mono text-xs uppercase tracking-[0.18em]" style={{ color: "var(--brand)" }}>Start with a YouTube video</p>
+        <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-bold sm:text-5xl">Create the room, then invite your friends.</h2>
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>Open a YouTube video room, share its invite link, and watch with friends on a phone or computer.</p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3"><TourLink href={watchHref} className="btn-brand rounded-xl px-5 py-3 text-sm">Find a YouTube video</TourLink><Link href="/parties" className="rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>Browse public watch parties</Link></div>
       </section>
     </div>
   );

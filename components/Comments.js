@@ -107,13 +107,13 @@ export default function Comments({ slug }) {
         </div>
         {reporting === c.id && (
           <div className="mt-2 flex gap-2">
-            <input value={reportDraft} onChange={(e) => setReportDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitReport(c)} maxLength={500} placeholder="Why are you reporting this comment?" className="field text-sm" autoFocus />
+            <label className="field-label flex-1">Reason for reporting<input value={reportDraft} onChange={(e) => setReportDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitReport(c)} maxLength={500} placeholder="Why are you reporting this comment?" className="field text-sm" autoFocus /></label>
             <button onClick={() => submitReport(c)} className="shrink-0 rounded-lg px-3 text-xs font-semibold" style={{ border: "1px solid var(--coral)", color: "var(--coral)" }}>Report</button>
           </div>
         )}
         {replyTo === c.id && (
           <div className="mt-2 flex gap-2">
-            <input value={replyDraft} onChange={(e) => setReplyDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitReply()} placeholder={`Reply to @${c.authorHandle}...`} className="field text-sm" autoFocus />
+            <label className="field-label flex-1">Reply to {c.authorHandle}<input value={replyDraft} onChange={(e) => setReplyDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitReply()} placeholder={`Reply to @${c.authorHandle}...`} className="field text-sm" autoFocus /></label>
             <button onClick={submitReply} className="btn-brand rounded-lg px-3 text-xs">Reply</button>
           </div>
         )}
@@ -126,7 +126,7 @@ export default function Comments({ slug }) {
       <h2 className="font-display text-lg font-bold">{comments.length ? `${comments.length} comment${comments.length === 1 ? "" : "s"}` : "Comments"}</h2>
       {me?.handle ? (
         <div className="mt-3 flex gap-2">
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="Add a comment..." className="field text-sm" />
+          <label className="field-label flex-1">Add a comment<input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="Add a comment..." className="field text-sm" /></label>
           <button onClick={submit} className="btn-brand shrink-0 rounded-lg px-4 text-sm">Comment</button>
         </div>
       ) : (

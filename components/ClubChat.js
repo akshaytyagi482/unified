@@ -61,7 +61,8 @@ export default function ClubChat({ slug, clubName, me }) {
         ))}
       </div>
       {notice && <p role="status" className="mt-2 text-[11px]" style={{ color: "var(--coral)" }}>{notice}</p>}
-      <div className="mt-2 flex gap-2">
+      <div className="mt-2 flex items-end gap-2">
+        <label className="field-label flex-1">Message
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -70,7 +71,7 @@ export default function ClubChat({ slug, clubName, me }) {
           disabled={!me || !socket}
           className="w-full rounded-lg px-3 py-2 text-sm outline-none"
           style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }}
-        />
+        /></label>
         <button onClick={send} disabled={!me || !socket} className="btn-brand rounded-lg px-3 text-sm disabled:opacity-50">Send</button>
       </div>
       <p className="mt-2 text-[10px]" style={{ color: "var(--muted-2)" }}>Chat is live-only and isn&apos;t saved. Use Discussion for posts that stick around.</p>

@@ -234,9 +234,9 @@ export default function ProfileView({ user, achievements, videos = [], presence 
             </div>
           )}
           {isMe && pwOpen && (
-            <div className="mt-2 flex max-w-md flex-col gap-2 sm:flex-row">
-              <input type="password" value={pwForm.current} onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })} placeholder="Current password" autoComplete="current-password" className="field" />
-              <input type="password" value={pwForm.next} onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })} onKeyDown={(e) => e.key === "Enter" && changePassword()} placeholder="New password (8+ chars)" autoComplete="new-password" className="field" />
+            <div className="mt-2 flex max-w-md flex-col items-end gap-2 sm:flex-row">
+              <label className="field-label flex-1">Current password<input type="password" value={pwForm.current} onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })} placeholder="Current password" autoComplete="current-password" className="field" /></label>
+              <label className="field-label flex-1">New password<input type="password" value={pwForm.next} onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })} onKeyDown={(e) => e.key === "Enter" && changePassword()} placeholder="New password (8+ chars)" autoComplete="new-password" className="field" /></label>
               <button onClick={changePassword} className="btn-brand shrink-0 rounded-lg px-3 py-1.5 text-xs">Update</button>
             </div>
           )}
@@ -359,8 +359,8 @@ export default function ProfileView({ user, achievements, videos = [], presence 
       {tab === "Playlists" && (
         <section className="space-y-4">
           {isMe && (
-            <div className="card flex max-w-xl gap-2 p-3">
-              <input value={newPlaylist} onChange={(e) => setNewPlaylist(e.target.value)} onKeyDown={(e) => e.key === "Enter" && createPlaylist()} placeholder="Create playlist" className="field" />
+            <div className="card flex max-w-xl items-end gap-2 p-3">
+              <label className="field-label flex-1">Playlist name<input value={newPlaylist} onChange={(e) => setNewPlaylist(e.target.value)} onKeyDown={(e) => e.key === "Enter" && createPlaylist()} placeholder="Create playlist" className="field" /></label>
               <button onClick={createPlaylist} className="btn-brand shrink-0 rounded-lg px-3 text-sm">Create</button>
             </div>
           )}

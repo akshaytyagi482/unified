@@ -152,7 +152,7 @@ export default function WatchYouTubeTogetherPage() {
         <h2 className="font-display text-lg font-bold">In three steps</h2>
         <ol className="wyt-steps mt-2">
           <li className="wyt-step"><div><b>Pick a video.</b><p>Open YouToo and choose any YouTube video, or paste a YouTube link.</p></div></li>
-          <li className="wyt-step"><div><b>Start a room.</b><p>Tap <i>Start a watch party</i>. Your synchronized room is ready in one tap.</p></div></li>
+          <li className="wyt-step"><div><b>Start a room.</b><p>Tap <i>Start a watch party</i>. The room opens with that video and you become its host.</p></div></li>
           <li className="wyt-step"><div><b>Share the link.</b><p>Send the invite to your friends. They open it and watch with you — in sync, with chat.</p></div></li>
         </ol>
       </section>
@@ -223,7 +223,7 @@ export default function WatchYouTubeTogetherPage() {
           No app to install, no account needed to join. Start a free room and bring your friends in.
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Link href="/watch/aurora-from-orbit" className="btn-brand rounded-xl px-5 py-3 text-sm">Start watching free</Link>
+          <Link href="/watch/aurora-from-orbit" className="btn-brand rounded-xl px-5 py-3 text-sm">Create a YouTube watch party</Link>
           <Link href="/welcome" className="rounded-xl px-5 py-3 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--ink)" }}>How YouToo works</Link>
         </div>
       </section>

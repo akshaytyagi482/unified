@@ -231,7 +231,7 @@ export default function MessagesApp() {
           <button onClick={() => setShowNew((v) => !v)} className="btn-brand mb-2 w-full rounded-lg py-2 text-sm">＋ New group</button>
           {showNew && (
             <div className="card mb-2 space-y-2 p-3">
-              <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} onKeyDown={(e) => e.key === "Enter" && createGroup()} placeholder="Group name" className="field" />
+              <label className="field-label">Group name<input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} onKeyDown={(e) => e.key === "Enter" && createGroup()} placeholder="Group name" className="field" /></label>
               <button onClick={createGroup} className="btn-brand w-full rounded-lg py-1.5 text-sm">Create</button>
             </div>
           )}
@@ -255,7 +255,7 @@ export default function MessagesApp() {
                 <span className="grid h-9 w-9 place-items-center rounded-full text-sm font-bold" style={{ background: "var(--panel-3)", color: "var(--brand)" }}>{(thread.title || "?").charAt(0).toUpperCase()}</span>
                 <div><div className="text-sm font-semibold">{thread.title}</div><div className="font-mono text-[11px]" style={{ color: otherPresence?.presence === "watching" ? "var(--brand)" : "var(--muted)" }}>{thread.kind === "group" ? `${thread.members}/${CAP} members` : otherPresence?.presence === "watching" ? "Watching now" : otherPresence ? "● Online" : "○ Offline"}</div></div>
                 <div className="ml-auto flex items-center gap-2">
-                  <div className="relative hidden sm:block"><Search size={13} className="absolute left-2 top-2" style={{ color: "var(--muted)" }} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" className="w-28 rounded-lg py-1 pl-6 pr-2 text-[11px] outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} /></div>
+                  <label className="field-label relative hidden sm:block">Search messages<Search size={13} className="absolute left-2 top-8" style={{ color: "var(--muted)" }} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" className="w-28 rounded-lg py-1 pl-6 pr-2 text-[11px] outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} /></label>
                   <span className="font-mono text-[10px]" style={{ color: socket ? "var(--brand)" : "var(--muted)" }}>{socket ? "● live" : "○ local"}</span>
                   {thread.kind === "group" && <button onClick={() => setInviteOpen((v) => !v)} className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>＋ Invite</button>}
                   <button onClick={leaveConvo} title={thread.kind === "dm" ? "Delete chat" : "Leave conversation"} className="rounded-full px-2 py-0.5 text-[11px]" style={{ border: "1px solid var(--line-2)", color: "var(--coral)" }}>{thread.kind === "dm" ? "Delete chat" : "Leave"}</button>
@@ -264,7 +264,7 @@ export default function MessagesApp() {
 
               {inviteOpen && thread.kind === "group" && (
                 <div className="flex items-center gap-2 border-b px-4 py-2" style={{ borderColor: "var(--line)" }}>
-                  <input value={inviteHandle} onChange={(e) => setInviteHandle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && inviteMember()} placeholder="Invite by @handle" className="field" />
+                  <label className="field-label flex-1">Invite by handle<input value={inviteHandle} onChange={(e) => setInviteHandle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && inviteMember()} placeholder="Invite by @handle" className="field" /></label>
                   <button onClick={inviteMember} className="btn-brand rounded-lg px-3 text-xs">Invite</button>
                 </div>
               )}
@@ -337,7 +337,7 @@ export default function MessagesApp() {
               <button onClick={sendMedia} className="mx-3 mb-1 inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: "var(--brand)" }}><ImagePlus size={13} /> Share image or GIF</button>
               <div className="flex items-center gap-2 border-t p-3" style={{ borderColor: "var(--line)" }}>
                 <button onClick={() => setEmoji((v) => !v)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-lg" style={{ border: "1px solid var(--line-2)" }} title="Emoji & stickers">😊</button>
-                <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="Message… (paste a YouTube link to share a video)" className="field" />
+                <label className="field-label flex-1">Message<input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="Message… (paste a YouTube link to share a video)" className="field" /></label>
                 <button onClick={send} className="btn-brand shrink-0 rounded-lg px-4 text-sm">Send</button>
               </div>
             </>

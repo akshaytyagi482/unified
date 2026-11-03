@@ -173,12 +173,12 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null, initi
             {tab === "discussion" && (
               <div className="space-y-3">
                 <div className="card space-y-2 p-3">
-                  <input value={threadTitle} onChange={(e) => setThreadTitle(e.target.value)} maxLength={180} placeholder={me ? "Post title" : "Sign in to post…"} className="field" />
+                  <label className="field-label">Post title<input value={threadTitle} onChange={(e) => setThreadTitle(e.target.value)} maxLength={180} placeholder={me ? "Post title" : "Sign in to post…"} className="field" /></label>
                   <div className="flex flex-wrap gap-2">
                     {[["text", "Text"], ["link", "Link"], ["image", "Image"]].map(([kind, label]) => <button type="button" key={kind} onClick={() => setPostKind(kind)} className="chip" data-active={postKind === kind ? "true" : "false"}>{label}</button>)}
                   </div>
-                  {postKind !== "text" && <input type="url" value={postUrl} onChange={(e) => setPostUrl(e.target.value)} placeholder={postKind === "link" ? "https://link-to-share.com" : "https://image-url.jpg"} className="field" />}
-                  <div className="flex gap-2"><textarea value={thread} onChange={(e) => setThread(e.target.value)} rows={3} maxLength={10000} placeholder="Add context or start a discussion (optional)…" className="field resize-y" /><button onClick={postThread} className="btn-brand shrink-0 rounded-lg px-4 text-sm">Post</button></div>
+                  {postKind !== "text" && <label className="field-label">{postKind === "link" ? "Link URL" : "Image URL"}<input type="url" value={postUrl} onChange={(e) => setPostUrl(e.target.value)} placeholder={postKind === "link" ? "https://link-to-share.com" : "https://image-url.jpg"} className="field" /></label>}
+                  <div className="flex items-end gap-2"><label className="field-label flex-1">Post details (optional)<textarea value={thread} onChange={(e) => setThread(e.target.value)} rows={3} maxLength={10000} placeholder="Add context or start a discussion (optional)…" className="field resize-y" /></label><button onClick={postThread} className="btn-brand shrink-0 rounded-lg px-4 text-sm">Post</button></div>
                   {err && <div className="text-xs" role="alert" style={{ color: "var(--coral)" }}>{err}</div>}
                 </div>
                 <div className="flex items-center justify-between rounded-xl px-3 py-2" style={{ background: "var(--panel-2)", border: "1px solid var(--line)" }}><span className="text-xs font-semibold">Community posts</span><div className="flex gap-1">{[["hot", "Hot"], ["new", "New"], ["top", "Top"]].map(([key, label]) => <button key={key} onClick={() => setSort(key)} className="rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ background: sort === key ? "var(--brand)" : "transparent", color: sort === key ? "var(--brand-ink)" : "var(--muted)" }}>{label}</button>)}</div></div>
@@ -218,7 +218,7 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null, initi
                         </div>
                       )}
                       {replyOpen === th._id && (
-                        <div className="mt-2 flex gap-2"><input value={replyText} onChange={(e) => setReplyText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendReply(th)} placeholder={me ? "Reply…" : "Sign in to reply"} className="field" /><button onClick={() => sendReply(th)} className="btn-brand rounded-lg px-3 text-xs">Reply</button></div>
+                        <div className="mt-2 flex items-end gap-2"><label className="field-label flex-1">Reply to post<input value={replyText} onChange={(e) => setReplyText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendReply(th)} placeholder={me ? "Reply…" : "Sign in to reply"} className="field" /></label><button onClick={() => sendReply(th)} className="btn-brand rounded-lg px-3 text-xs">Reply</button></div>
                       )}
                       </div>
                     </div>
@@ -232,8 +232,8 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null, initi
                 <div className="card space-y-2 p-3">
                   <div className="text-xs font-semibold" style={{ color: "var(--muted)" }}>Share fan art by image link</div>
                   <div className="flex flex-col gap-2 sm:flex-row">
-                    <input value={art.image} onChange={(e) => setArt({ ...art, image: e.target.value })} placeholder="https://image-link…" className="field" />
-                    <input value={art.caption} onChange={(e) => setArt({ ...art, caption: e.target.value })} placeholder="Caption" className="field sm:max-w-[200px]" />
+                    <label className="field-label flex-1">Image URL<input value={art.image} onChange={(e) => setArt({ ...art, image: e.target.value })} placeholder="https://image-link…" className="field" /></label>
+                    <label className="field-label sm:max-w-[200px]">Caption<input value={art.caption} onChange={(e) => setArt({ ...art, caption: e.target.value })} placeholder="Caption" className="field" /></label>
                     <button onClick={postArt} className="btn-brand rounded-lg px-4 py-2 text-sm">Add</button>
                   </div>
                   {err && <div className="text-xs" style={{ color: "var(--coral)" }}>{err}</div>}
@@ -281,14 +281,14 @@ export default function ClubsBrowser({ clubs: initial, initialSlug = null, initi
 
       <div className="mt-4 flex items-center gap-2 rounded-full px-4 py-2" style={{ background: "var(--panel)", border: "1px solid var(--line-2)", maxWidth: 420 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search communities…" className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} />
+        <label className="field-label flex-1">Search communities<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search communities…" className="w-full bg-transparent text-sm outline-none" style={{ color: "var(--ink)" }} /></label>
       </div>
 
       {creating && (
         <div className="card mt-4 space-y-3 p-4">
           <div className="font-display font-bold">Create a community</div>
-          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Community name" className="field" />
-          <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} placeholder="What's it about?" className="field resize-y" />
+          <label className="field-label">Community name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Community name" className="field" /></label>
+          <label className="field-label">About this community<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} placeholder="What's it about?" className="field resize-y" /></label>
           {err && <div className="text-xs" style={{ color: "var(--coral)" }}>{err}</div>}
           <div className="flex gap-2"><button disabled={busy} onClick={createClub} className="btn-brand rounded-lg px-4 py-2 text-sm disabled:opacity-60">{busy ? "Creating…" : "Create community"}</button><button onClick={() => setCreating(false)} className="rounded-lg px-4 py-2 text-sm" style={{ border: "1px solid var(--line-2)", color: "var(--muted)" }}>Cancel</button></div>
         </div>

@@ -760,7 +760,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
           <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>Share the invite now, or skip and invite people from the Members tab later.</p>
           <button onClick={copyPartyLink} className="btn-brand mt-5 w-full rounded-xl px-4 py-3 text-sm font-bold">Copy party invite link</button>
           {me?.handle && <form className="mt-3 flex gap-2" onSubmit={async (event) => { event.preventDefault(); await sendInviteToHandle(); }}>
-            <input value={inviteHandle} onChange={(event) => setInviteHandle(event.target.value)} maxLength={41} placeholder="Invite by @handle" className="field min-w-0 flex-1" aria-label="Friend handle to invite" />
+            <label className="field-label flex-1">Friend handle<input value={inviteHandle} onChange={(event) => setInviteHandle(event.target.value)} maxLength={41} placeholder="Invite by @handle" className="field min-w-0" /></label>
             <button type="submit" disabled={!inviteHandle.trim()} className="rounded-xl px-4 text-xs font-bold disabled:opacity-50" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Send DM</button>
           </form>}
           {copyNote && <p role="status" className="mt-3 break-all text-xs" style={{ color: "var(--brand)" }}>{copyNote}</p>}
@@ -772,7 +772,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
           <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: "var(--brand)" }}>Public watch party</span>
           <h2 id="guest-join-title" className="mt-2 font-display text-2xl font-bold">Join with a nickname</h2>
           <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>No account needed. You can watch and chat, but only the signed-in host can manage this party.</p>
-          <div className="mt-5 flex gap-2"><input value={guestDraft} onChange={(e) => setGuestDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && joinAsGuest()} maxLength={30} placeholder="Your name" className="field" autoFocus /><button onClick={joinAsGuest} disabled={!guestDraft.trim()} className="btn-brand rounded-xl px-4 text-sm disabled:opacity-50">Join</button></div>
+          <div className="mt-5 flex items-end gap-2"><label className="field-label flex-1">Nickname<input value={guestDraft} onChange={(e) => setGuestDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && joinAsGuest()} maxLength={30} placeholder="Your name" className="field" autoFocus /></label><button onClick={joinAsGuest} disabled={!guestDraft.trim()} className="btn-brand rounded-xl px-4 text-sm disabled:opacity-50">Join</button></div>
           <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>Want a profile, friends, and saved history? <Link href="/login" style={{ color: "var(--brand)" }}>Sign in</Link>.</p>
         </div>
       </div>}
@@ -820,7 +820,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
           </div>
           {picker && (
             <div className="mt-2 space-y-2 rounded-lg p-2" style={{ background: "var(--panel-3)" }}>
-              <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} maxLength={140} placeholder="Add a note (optional) — your friends see it on the timeline" className="w-full rounded-md px-2.5 py-1.5 text-xs outline-none" style={{ background: "var(--panel-2)", border: "1px solid var(--line-2)", color: "var(--ink)" }} />
+              <label className="field-label">Timeline reaction note (optional)<input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} maxLength={140} placeholder="A short note shown to your friends" className="w-full rounded-md px-2.5 py-1.5 text-xs outline-none" style={{ background: "var(--panel-2)", border: "1px solid var(--line-2)", color: "var(--ink)" }} /></label>
               <div className="flex gap-1.5">{EMOJIS.map((e) => <button key={e} onClick={() => dropPin(e)} className="text-lg transition-transform hover:scale-125">{e}</button>)}</div>
             </div>
           )}
@@ -976,7 +976,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
             <div className="mt-3 space-y-2 rounded-xl p-3" style={{ background: "var(--panel-3)" }}>
               <div className="text-xs font-semibold">Pick a nickname to join</div>
               <div className="flex gap-2">
-                <input value={guestDraft} onChange={(e) => setGuestDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && guestDraft.trim() && setGuestName(guestDraft.trim().slice(0, 30))} maxLength={30} placeholder="Your name" className="field text-sm" autoFocus />
+                <label className="field-label flex-1">Nickname<input value={guestDraft} onChange={(e) => setGuestDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && guestDraft.trim() && setGuestName(guestDraft.trim().slice(0, 30))} maxLength={30} placeholder="Your name" className="field text-sm" autoFocus /></label>
                 <button onClick={() => guestDraft.trim() && setGuestName(guestDraft.trim().slice(0, 30))} className="btn-brand shrink-0 rounded-lg px-3 text-xs">Join</button>
               </div>
               <p className="text-[10px]" style={{ color: "var(--muted)" }}>
@@ -990,7 +990,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
             {(roster.length ? roster : (me ? [{ handle: me.handle, name: myName }] : [])).map((member) => <div key={member.handle} className="flex items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: "var(--panel-3)" }}><span className="grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold" style={{ background: "var(--panel-2)", color: "var(--brand)" }}>{(member.name || member.handle || "?").charAt(0).toUpperCase()}</span><span className="min-w-0 flex-1 truncate text-[11px]">{member.name || member.handle}{member.handle === hostHandle && <span className="ml-1" style={{ color: "var(--brand)" }}>host</span>}</span>{isHost && member.handle !== me?.handle && <span className="flex gap-1"><button onClick={() => assignHost(member.handle)} className="text-[10px]" style={{ color: "var(--brand)" }}>Host</button><button onClick={() => kickMember(member.handle)} className="text-[10px]" style={{ color: "var(--coral)" }}>Kick</button></span>}</div>)}
           </div>
           <button onClick={copyPartyLink} className="mt-3 w-full rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>Invite friends</button>
-          {me?.handle && <div className="mt-2 flex gap-2"><input value={inviteHandle} onChange={(e) => setInviteHandle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendInviteToHandle()} placeholder="Invite by @handle" className="field min-w-0" /><button onClick={sendInviteToHandle} className="btn-brand rounded-lg px-3 text-xs">Send DM</button></div>}
+          {me?.handle && <div className="mt-2 flex items-end gap-2"><label className="field-label flex-1">Friend handle<input value={inviteHandle} onChange={(e) => setInviteHandle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendInviteToHandle()} placeholder="Invite by @handle" className="field min-w-0" /></label><button onClick={sendInviteToHandle} className="btn-brand rounded-lg px-3 text-xs">Send DM</button></div>}
           {convos.length > 0 && <div className="mt-2 space-y-1">{convos.slice(0, 4).map((c) => <button key={c.id} onClick={() => sendInvite(c.id)} className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px]" style={{ background: "var(--panel-3)", color: "var(--ink)" }}>Send to {c.title}</button>)}</div>}
           </>}
           {copyNote && <div className="mt-2 break-all text-[10px]" style={{ color: "var(--brand)" }}>{copyNote}</div>}
@@ -1004,7 +1004,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
           </div>
           {connected && (
             <div className="mt-2 flex gap-2">
-              <input value={queueDraft} onChange={(e) => setQueueDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addToQueue()} placeholder={isHost ? "Search or paste a YouTube link" : "Suggest a video (host approves)"} className="field min-w-0 text-xs" />
+              <label className="field-label flex-1">{isHost ? "Add a video to the playlist" : "Suggest a video"}<input value={queueDraft} onChange={(e) => setQueueDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addToQueue()} placeholder={isHost ? "Search or paste a YouTube link" : "Suggest a video (host approves)"} className="field min-w-0 text-xs" /></label>
               <button onClick={addToQueue} disabled={queueSearching} className="btn-brand shrink-0 rounded-lg px-3 text-xs disabled:opacity-50">{queueSearching ? "…" : isHost ? "Add" : "Suggest"}</button>
             </div>
           )}
@@ -1084,7 +1084,7 @@ export default function WatchPlayer({ video, initialParty = "", startParty = fal
             {chat.map((c, i) => <div key={c.id || i} className="text-sm"><span className="font-semibold" style={{ color: c.who === myName ? "var(--brand)" : "var(--ink)" }}>{c.who}</span> <span style={{ color: "var(--muted)" }}>{c.body}</span></div>)}
           </div>
           <div className="mt-2 flex gap-2">
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendChat()} placeholder="Message the party..." className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} />
+            <label className="field-label flex-1">Party message<input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendChat()} placeholder="Message the party..." className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={{ background: "var(--panel-3)", border: "1px solid var(--line-2)" }} /></label>
             <button onClick={sendChat} className="btn-brand rounded-lg px-3 text-sm">Send</button>
           </div>
           <p className="mt-2 text-[10px]" style={{ color: "var(--muted-2)" }}>Party chat is live-only and isn&apos;t saved.</p>

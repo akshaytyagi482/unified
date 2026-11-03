@@ -39,12 +39,12 @@ export default function AddVideoByLink() {
       </div>
 
       <div className="mt-3 space-y-2.5">
-        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://youtube.com/watch?v=…" className="field" />
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="field" />
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Description (optional)" className="field resize-y" />
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className="field" style={{ appearance: "auto" }}>
+        <label className="field-label">YouTube video URL<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://youtube.com/watch?v=…" className="field" /></label>
+        <label className="field-label">Video title<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="field" /></label>
+        <label className="field-label">Description (optional)<textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Description (optional)" className="field resize-y" /></label>
+        <label className="field-label">Video category<select value={category} onChange={(e) => setCategory(e.target.value)} className="field" style={{ appearance: "auto" }}>
           {CATS.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        </select></label>
         {err && <div className="rounded-lg px-3 py-2 text-xs" style={{ background: "color-mix(in srgb, var(--coral) 15%, transparent)", color: "var(--coral)" }}>{err}</div>}
         {done && (
           <div className="rounded-lg px-3 py-2 text-xs" style={{ background: "color-mix(in srgb, var(--brand) 15%, transparent)", color: "var(--brand)" }}>

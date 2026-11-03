@@ -89,7 +89,7 @@ export default async function ExtensionDetailPage({ params }) {
           <div className="extension-detail-actions">
             <ExtensionStoreLink className="extension-detail-store" href={product.href} extension={product.slug} placement="extension_detail">{product.privacyVerified ? "Get it from Microsoft Edge Add-ons" : "Open Microsoft Edge Add-ons listing"}<ArrowIcon /></ExtensionStoreLink>
             {product.chromeHref && <ExtensionStoreLink className="extension-detail-chrome-store" href={product.chromeHref} extension={product.slug} placement="extension_detail_chrome">Add to Chrome <ArrowIcon /></ExtensionStoreLink>}
-            <Link className="extension-detail-back" href="/extensions">Explore all extensions</Link>
+            <Link className="extension-detail-back" href="/extensions">Browse all extensions</Link>
           </div>
         </div>
         <div className="extension-detail-symbol" aria-hidden="true"><span>{product.icon}</span><i /><i /><i /></div>
@@ -109,7 +109,7 @@ export default async function ExtensionDetailPage({ params }) {
         <section className="extension-detail-section extension-unverified"><p className="extension-section-kicker">LISTING STATUS</p><h2>We can’t confirm the product details yet.</h2><p>The Microsoft Add-ons URL supplied for this extension currently resolves without a product listing. Its product name, features, compatibility, permissions and privacy statement are not available for us to describe accurately. Check Microsoft’s page for the latest information.</p><a href={product.href} target="_blank" rel="noopener noreferrer">Check the Microsoft listing <ArrowIcon /></a></section>
       )}
 
-      {product.workflow.length > 0 && <section className="extension-detail-workflow"><div><p className="extension-section-kicker">A SIMPLE WORKFLOW</p><h2>From start<br />to done.</h2></div><ol>{product.workflow.map((step, index) => <li key={step}><span>0{index + 1}</span><p>{step}</p></li>)}</ol></section>}
+      {product.workflow.length > 0 && <section className="extension-detail-workflow"><div><p className="extension-section-kicker">HOW TO USE IT</p><h2>How {product.name}<br />fits your workflow.</h2></div><ol>{product.workflow.map((step, index) => <li key={step}><span>0{index + 1}</span><p>{step}</p></li>)}</ol></section>}
 
       <section className="extension-detail-privacy" id="privacy">
         <div className="extension-detail-privacy-icon" aria-hidden="true">◈</div>

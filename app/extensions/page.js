@@ -5,8 +5,8 @@ import { SITE_URL } from "@/lib/seo";
 import ExtensionStoreLink from "@/components/ExtensionStoreLink";
 
 export const metadata = {
-  title: { absolute: "Microsoft Edge Extensions for Focus & Productivity" },
-  description: "Explore four Microsoft Edge add-ons by mojomo: check broken links, protect your focus, record smooth tutorials, and manage screen time with Stilltime.",
+  title: { absolute: "Microsoft Edge Extensions for Focus, Recording & Link Checks" },
+  description: "Browse four Microsoft Edge extensions by mojomo: check website links, reduce distractions, record browser tutorials, and manage screen time.",
   alternates: { canonical: "/extensions" },
   openGraph: {
     title: "Useful Microsoft Edge Extensions by mojomo",
@@ -92,10 +92,10 @@ export default function ExtensionsPage() {
         <div className="extensions-orbit extensions-orbit-two" aria-hidden="true" />
         <div className="extensions-hero-content">
           <Link href="/" className="extensions-brand"><span className="extensions-brand-mark">Y</span> YouToo <span className="extensions-brand-divider">/</span> <span>MOJOMO TOOLS</span></Link>
-          <p className="extensions-eyebrow"><span /> SMALL TOOLS. MORE INTENTIONAL BROWSING.</p>
+          <p className="extensions-eyebrow"><span /> LINK CHECKS · FOCUS · RECORDING · SCREEN TIME</p>
           <h1>Microsoft Edge tools<br />that <em>work for you.</em></h1>
           <p className="extensions-hero-copy">Four Microsoft Edge extensions for checking links, protecting focus, recording clear walkthroughs and managing screen time. Made by mojomo.</p>
-          <a className="extensions-hero-cta" href="#the-extensions">Explore the extensions <span aria-hidden="true">↓</span></a>
+          <a className="extensions-hero-cta" href="#the-extensions">Browse the four tools <span aria-hidden="true">↓</span></a>
           <div className="extensions-hero-stats"><span><b>04</b> Edge add-ons</span><i /><span>Published by <b>mojomo</b></span></div>
         </div>
         <div className="extensions-hero-art" aria-label="Illustration of browser tools for focus, web checks and screen recording" role="img">
@@ -116,8 +116,8 @@ export default function ExtensionsPage() {
       </section>
 
       <section className="extensions-bottom-cta">
-        <div><p className="extension-section-kicker">MADE FOR YOUR WORKFLOW</p><h2>Your next useful browser habit<br />is one install away.</h2></div>
-        <ExtensionStoreLink href={extensions[0].href} extension={extensions[0].slug} placement="hub_bottom_cta">Start with Broken Link Checker <ArrowIcon /></ExtensionStoreLink>
+        <div><p className="extension-section-kicker">MICROSOFT EDGE ADD-ONS</p><h2>Choose a tool for the browser task<br />you want to handle.</h2></div>
+        <ExtensionStoreLink href={extensions[0].href} extension={extensions[0].slug} placement="hub_bottom_cta">Install Broken Link Checker <ArrowIcon /></ExtensionStoreLink>
       </section>
       <footer className="extensions-footer"><span>MOJOMO TOOLS · FOR MICROSOFT EDGE</span><Link href="/extensions/privacy">Privacy & data use</Link><a href="https://microsoftedge.microsoft.com/addons/search/mojomo" target="_blank" rel="noopener noreferrer">More from mojomo on Edge Add-ons <ArrowIcon /></a></footer>
     </div>
