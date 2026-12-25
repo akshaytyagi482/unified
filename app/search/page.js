@@ -1,5 +1,7 @@
 "use client";
 
+import { SponsorSlot } from "@/components/Sponsors";
+import styles from "./results.module.css";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -129,17 +131,22 @@ function Results() {
         <div className="space-y-8">
           {empty && <p className="text-sm" style={{ color: "var(--muted)" }}>Nothing matched "{debouncedTerm}". Try different words.</p>}
 
-          <section>
+          <section className={styles.results}>
             <div className="mb-3 flex gap-2">
               <button onClick={() => setTab("video")} className="chip" data-active={tab === "video" ? "true" : "false"}>Videos</button>
               <button onClick={() => setTab("channel")} className="chip" data-active={tab === "channel" ? "true" : "false"}>Channels</button>
             </div>
-            {tab === "video" ? <VideoResults videos={data.videos} error={data.videoError} onAddToParty={hostPartyId && socket ? addToParty : null} query={debouncedTerm} /> : <ChannelResults channels={data.channels} error={data.channelError} query={debouncedTerm} />}
-            {nextToken && (
-              <button onClick={showMore} disabled={moreLoading} className="mt-4 rounded-xl px-4 py-2 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>
-                {moreLoading ? "Loading..." : "Show more"}
-              </button>
-            )}
+            <div className={styles.columns}>
+              <div className="min-w-0">
+                {tab === "video" ? <VideoResults videos={data.videos} error={data.videoError} onAddToParty={hostPartyId && socket ? addToParty : null} query={debouncedTerm} /> : <ChannelResults channels={data.channels} error={data.channelError} query={debouncedTerm} />}
+                {nextToken && (
+                  <button onClick={showMore} disabled={moreLoading} className="mt-4 rounded-xl px-4 py-2 text-sm font-semibold" style={{ border: "1px solid var(--line-2)", color: "var(--brand)" }}>
+                    {moreLoading ? "Loading..." : "Show more"}
+                  </button>
+                )}
+              </div>
+              {!empty && <aside className={styles.rail}><SponsorSlot rail /></aside>}
+            </div>
           </section>
 
           {data?.clubs?.length > 0 && <Clubs clubs={data.clubs} query={debouncedTerm} />}

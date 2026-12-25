@@ -1,3 +1,4 @@
+import { SponsorSlot, SponsoredOffers } from "@/components/Sponsors";
 import Link from "next/link";
 import { ArrowUpRight, Radio, ThumbsUp, Users } from "lucide-react";
 import VideoGrid from "@/components/VideoGrid";
@@ -125,6 +126,8 @@ export default async function HomePage({ searchParams }) {
 
       <HomeHero videos={videos.slice(0, 1)} recentlyWatched={recentlyWatched.slice(0, 1)} isSignedIn={Boolean(session)} friendsCount={myStats?.friendsCount || 0} clubs={clubs.slice(0, 1)} partyHref={startWatchHref} />
 
+      <SponsorSlot />
+
       {/* Browse videos without repeating the video shown in the lead action card. */}
       <section id="recommended">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
@@ -191,7 +194,7 @@ export default async function HomePage({ searchParams }) {
         </section>
       )}
 
-      {/* Category chips — real filters */}
+      <SponsoredOffers />
     </div>
   );
 }
