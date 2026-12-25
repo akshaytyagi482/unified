@@ -1,3 +1,6 @@
+import { adPolicy, siteOrigin } from "./sponsor-site/policy.mjs";
+
+const sponsor = siteOrigin(process.env.NEXT_PUBLIC_SPONSOR_ORIGIN);
 /** @type {import('next').NextConfig} */
 
 // Content-Security-Policy. 'unsafe-inline' on scripts is required by Next's
@@ -14,7 +17,7 @@ const csp = [
   "font-src 'self' data:",
   "media-src 'self' blob:",
   // 'self' lets the party dock embed the site's own watch page (?embed=1).
-  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com" + (sponsor ? " " + sponsor : ""),
   "connect-src 'self' https://oauth2.googleapis.com https://openidconnect.googleapis.com https://us.i.posthog.com https://us-assets.i.posthog.com https://e.youtoo.tech https://*.clarity.ms https://c.bing.com https://*.ingest.us.sentry.io https://*.ingest.sentry.io ws: wss:",
   "form-action 'self'",
   "frame-ancestors 'self'",
@@ -49,23 +52,10 @@ const nextConfig = {
   async headers() {
     // Only the isolated ad documents can load provider scripts. Enforce
     // the sandbox even if someone opens a frame URL directly.
-    const adPolicy = [
-      "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
-      "default-src 'none'",
-      "script-src 'unsafe-inline' https://bicea.org https://afders.org",
-      "style-src 'unsafe-inline' https:",
-      "img-src data: https:",
-      "font-src data: https:",
-      "connect-src https:",
-      "frame-src https:",
-      "frame-ancestors 'self'",
-      "base-uri 'none'",
-      "form-action 'none'",
-    ].join("; ");
     return [
       { source: "/(.*)", headers: securityHeaders },
       { source: "/sponsor-frame/:slot", headers: [
-        { key: "Content-Security-Policy", value: adPolicy },
+        { key: "Content-Security-Policy", value: adPolicy(false) },
         { key: "Referrer-Policy", value: "origin" },
       ] },
     ];
