@@ -47,7 +47,28 @@ const nextConfig = {
     ],
   },
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    // Only the isolated ad documents can load provider scripts. Enforce
+    // the sandbox even if someone opens a frame URL directly.
+    const adPolicy = [
+      "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
+      "default-src 'none'",
+      "script-src 'unsafe-inline' https://bicea.org https://afders.org",
+      "style-src 'unsafe-inline' https:",
+      "img-src data: https:",
+      "font-src data: https:",
+      "connect-src https:",
+      "frame-src https:",
+      "frame-ancestors 'self'",
+      "base-uri 'none'",
+      "form-action 'none'",
+    ].join("; ");
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      { source: "/sponsor-frame/:slot", headers: [
+        { key: "Content-Security-Policy", value: adPolicy },
+        { key: "Referrer-Policy", value: "origin" },
+      ] },
+    ];
   },
   async redirects() {
     return [

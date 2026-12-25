@@ -1,0 +1,8 @@
+.results { container-type: inline-size; }
+.rail { display: none; }
+
+@container (min-width: 1080px) {
+  .columns { display: flex; gap: 24px; }
+  .columns > div { flex: 1; }
+  .rail { display: block; position: relative; flex: 0 0 160px; }
+}
